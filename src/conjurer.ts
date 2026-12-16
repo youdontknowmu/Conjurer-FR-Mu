@@ -139,6 +139,12 @@ const mainType = (t: string) => String(t || '').split(/\s+[—–-]\s+/)[0].trim
 const MODAL_BAR_LUMA: Record<string, number> = {
   a: 128, ab: 225, b: 96, bb: 175, g: 75, gb: 201, l: 111, lb: 195, m: 151, mb: 195, r: 115, rb: 212, u: 100, ub: 208, w: 144, wb: 238,
 };
+/** Same for the title bar (fronts are light, most backs dark). */
+const MODAL_TITLE_LUMA: Record<string, number> = {
+  a: 202, ab: 150, b: 178, bb: 88, g: 200, gb: 88, l: 203, lb: 127, m: 192, mb: 150, r: 211, rb: 90, u: 210, ub: 127, w: 241, wb: 190,
+};
+const modalTitleTextColor = (letter: string, face: number) =>
+  (MODAL_TITLE_LUMA[letter.toLowerCase() + (face === 1 ? 'b' : '')] ?? 0) > 140 ? 'black' : 'white';
 const modalBarTextColor = (letter: string, face: number) =>
   (MODAL_BAR_LUMA[letter.toLowerCase() + (face === 1 ? 'b' : '')] ?? 0) > 140 ? 'black' : 'white';
 
@@ -339,7 +345,11 @@ export class Conjurer {
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d')!;
+    // Scryfall's card images have transparent rounded corners: fill them with the neighbouring picture
+    // (a slightly enlarged copy underneath), so the square corners of our card are not black
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    const k = 1.06;
+    g.drawImage(img, -W * (k - 1) / 2, -H * (k - 1) / 2, W * k, H * k);
     g.drawImage(img, 0, 0);
     const zones: [number, number][] = [];
     const add = (o: any, pad = 0.012) => { if (o) zones.push([Math.max(0, o.y - pad), Math.min(1, o.y + o.height + pad)]); };
@@ -484,6 +494,11 @@ export class Conjurer {
     await sleep(300);
     const t = w.card.text;
     if (t.title) { t.title.x = 0.1614; t.title.width = 0.7534; t.title.__origWidth = undefined; }
+    if (t.title && layout === 'modal') {
+      // the title bar comes from the modal frame (light on fronts): text colour to match, like the real card
+      const L = packLetter(p.frame === 'L' && p.pinline?.length === 2 ? p.pinline[0] : p.frame);
+      t.title.color = modalTitleTextColor(L, face);
+    }
     if (layout === 'modal') {
       const bar = flipsideOf(en, fr, face);
       const oL = packLetter(o.frame === 'L' && o.pinline?.length === 2 ? o.pinline[0] : o.frame);
