@@ -75,9 +75,9 @@ Sous 6,5 pt, le texte de rappel (entre parenthèses, en italique) de la case est
 *Remettre le rappel* l'annule. Si c'est encore trop petit, l'interligne est resserré (jusqu'à −10).
 Les pages des aventures sont aussi un peu agrandies.
 
-Dans *Taille du texte*, chaque case affiche sa taille à l'impression et chaque clic vaut ½ pt. Une case pleine ne
-peut pas grandir (Card Conjurer réduirait aussitôt le texte pour qu'il tienne) : resserrer son **interligne** libère
-la place.
+Dans *Taille du texte*, chaque case affiche sa taille à l'impression et chaque clic vaut ½ pt. Sur une case pleine,
+*+* resserre d'abord l'interligne (jusqu'à −15) pour faire de la place. Au-delà, **Mode libre** (Options, pour les
+tests) laisse *+* agrandir la case vers le bas : à vérifier à l'œil, le texte peut alors déborder sur le cadre.
 
 ## Limites connues
 

@@ -46,6 +46,8 @@ export default function App() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [library, setLibrary] = useState<{ candidates: { label: string; path: string; exists: boolean }[]; chosen: string }>({ candidates: [], chosen: '' });
   const [collector, setCollector] = useState(true);
+  const [freeMode, setFreeMode] = useState(false);
+  useEffect(() => { if (cj.current) cj.current.freeMode = freeMode; }, [freeMode]);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [, force] = useState(0);
 
@@ -434,8 +436,12 @@ export default function App() {
                             {cj.current?.fitPt(k) ? cj.current.fitPt(k).toFixed(1).replace('.', ',') : '–'}
                           </span>
                           <IconBtn title="½ pt plus grand" onClick={() => tool(async () => {
-                            if (await cj.current!.adjustFont(k, 1) === 'full') {
-                              setToast({ kind: 'err', text: k.startsWith('rules') ? 'Case pleine : le texte ne peut pas grandir sans déborder. Resserre l’interligne ou raccourcis le texte.' : 'Plus de place sur la ligne : le texte ne peut pas grandir.' });
+                            const r = await cj.current!.adjustFont(k, 1);
+                            if (r === 'grown') setToast({ kind: 'ok', text: 'Mode libre : case agrandie vers le bas. Vérifie que le texte ne déborde pas du cadre.' });
+                            if (r === 'full') {
+                              setToast({ kind: 'err', text: k.startsWith('rules')
+                                ? (freeMode ? 'Impossible d’agrandir davantage cette case.' : 'Case pleine, même avec l’interligne au plus serré. Raccourcis le texte, ou active le mode libre (Options).')
+                                : 'Plus de place sur la ligne : le texte ne peut pas grandir.' });
                             }
                           })}><Plus size={12} /></IconBtn>
                         </div>
@@ -476,6 +482,10 @@ export default function App() {
                 </ToolGroup>
 
                 <ToolGroup title="Options" icon={<SlidersHorizontal size={13} />}>
+                  <label className="flex items-center justify-between cursor-pointer" title="Pour les tests : quand une case est pleine, + l’agrandit vers le bas (le texte peut alors déborder sur le cadre)">
+                    <span className="text-white/60">Mode libre (cases extensibles)</span>
+                    <input type="checkbox" checked={freeMode} onChange={e => setFreeMode(e.target.checked)} />
+                  </label>
                   <label className="flex items-center justify-between cursor-pointer">
                     <span className="text-white/60">Ligne de collection</span>
                     <input type="checkbox" checked={collector} onChange={e => {
