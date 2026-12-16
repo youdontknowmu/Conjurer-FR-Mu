@@ -108,18 +108,61 @@ app.get('/api/img', async (req, res) => {
 
 // ---------------------------------------------------------------- Card Conjurer, on demand
 
-const RARITY_FILL: Record<string, string> = { c: '#1a1718', u: '#707883', r: '#a58e4a', m: '#bf4427', s: '#652978', t: '#1a1718' };
-
-// Set symbols newer than the pinned Card Conjurer: Scryfall's set icon, coloured by rarity
+// Set symbols newer than the pinned Card Conjurer: Scryfall's set icon, drawn like Card Conjurer's own symbols
+// (thick black outline, rarity gradient; commons black with a white outline).
+const SYMBOL_STYLE = 'cfr-symbol-v2';
+const RARITY_STOPS: Record<string, string[]> = {
+  u: ['#536e78', '#99aebc', '#d9eaf3', '#99aebc', '#536e78'],
+  r: ['#8b723c', '#d2bb7b', '#ebd491', '#d2bb7b', '#8b723c'],
+  m: ['#bf331c', '#d3641c', '#f4a51f', '#d3641c', '#bf331c'],
+  s: ['#4b1d5e', '#7d3f98', '#b27cc8', '#7d3f98', '#4b1d5e'],
+};
+const setIconCache = new Map<string, string>();
+/** Icon URL of a set: Scryfall's set record (promos, Lists and the like point to their parent's icon). */
+const setIconUrl = async (set: string): Promise<string> => {
+  if (setIconCache.has(set)) return setIconCache.get(set)!;
+  let url = `https://svgs.scryfall.io/sets/${set}.svg`;
+  try {
+    const r = await fetch(`https://api.scryfall.com/sets/${set}`, { headers: { 'User-Agent': 'ConjurerFRMu/1.0', Accept: 'application/json' } });
+    if (r.ok) {
+      const j: any = await r.json();
+      if (j.icon_svg_uri) url = String(j.icon_svg_uri).split('?')[0];
+    }
+  } catch (_) {}
+  setIconCache.set(set, url);
+  return url;
+};
+export const styleSetSymbol = (svg: string, rarity: string): string => {
+  const vbm = /viewBox\s*=\s*"([^"]+)"/i.exec(svg);
+  let [x, y, w, h] = vbm ? vbm[1].trim().split(/[\s,]+/).map(Number) : [0, 0, 0, 0];
+  if (!w || !h) {
+    w = parseFloat(/\swidth\s*=\s*"([\d.]+)/i.exec(svg)?.[1] || '32');
+    h = parseFloat(/\sheight\s*=\s*"([\d.]+)/i.exec(svg)?.[1] || '32');
+    x = 0; y = 0;
+  }
+  const inner = svg
+    .replace(/<\?xml[\s\S]*?\?>/g, '').replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^[\s\S]*?<svg\b[^>]*>/i, '').replace(/<\/svg>\s*$/i, '')
+    .replace(/\s(fill|stroke|stroke-width)\s*=\s*"[^"]*"/gi, '')
+    .replace(/(fill|stroke|stroke-width)\s*:[^;"]*;?/gi, '');
+  const sw = Math.max(w, h) * 0.05; // visible outline, as on Card Conjurer's symbols
+  const pad = sw * 1.2;
+  const stops = RARITY_STOPS[rarity];
+  const grad = stops
+    ? `<defs><linearGradient id="rg" gradientUnits="userSpaceOnUse" x1="${x}" y1="0" x2="${x + w}" y2="0">${stops
+        .map((c, i) => `<stop offset="${[0, 0.3, 0.5, 0.7, 1][i]}" stop-color="${c}"/>`).join('')}</linearGradient></defs>`
+    : '';
+  const fill = stops ? 'url(#rg)' : '#000';
+  const outline = stops ? '#000' : '#fff';
+  const W = 600, H = Math.round(600 * (h + 2 * pad) / (w + 2 * pad));
+  return `<svg xmlns="http://www.w3.org/2000/svg" data-style="${SYMBOL_STYLE}" width="${W}" height="${H}" viewBox="${x - pad} ${y - pad} ${w + 2 * pad} ${h + 2 * pad}">${grad}`
+    + `<g fill="${fill}" stroke="${outline}" stroke-width="${sw * 2}" stroke-linejoin="round" paint-order="stroke">${inner}</g></svg>`;
+};
 const setSymbolFallback = async (set: string, rarity: string): Promise<Buffer | null> => {
   try {
-    const r = await fetch(`https://svgs.scryfall.io/sets/${set}.svg`, { headers: { 'User-Agent': 'ConjurerFRMu/1.0' } });
+    const r = await fetch(await setIconUrl(set), { headers: { 'User-Agent': 'ConjurerFRMu/1.0' } });
     if (!r.ok) return null;
-    let svg = await r.text();
-    const fill = RARITY_FILL[rarity] || '#1a1718';
-    // colour every shape, with the thin white outline of official symbols
-    svg = svg.replace(/<svg([^>]*)>/, `<svg$1><style>*{fill:${fill} !important;stroke:#fff;stroke-width:0.6px;paint-order:stroke}</style>`);
-    return Buffer.from(svg, 'utf8');
+    return Buffer.from(styleSetSymbol(await r.text(), rarity), 'utf8');
   } catch { return null; }
 };
 
@@ -147,11 +190,13 @@ const serveCc = async (rel: string, res: express.Response) => {
     if (fs.existsSync(local) && fs.statSync(local).isFile()) return res.sendFile(local);
   }
   const cached = path.join(CC_CACHE, rel);
+  const sym = /^img\/setSymbols\/official\/([a-z0-9]+)-([a-z])\.svg$/i.exec(rel);
+  // symbols made by an older version of the fallback: redo them
+  if (sym && fs.existsSync(cached) && fs.readFileSync(cached, 'utf8').includes('<style>*{fill:')) fs.rmSync(cached);
   if (fs.existsSync(cached)) return res.sendFile(cached);
   try {
     if (await fetchCcFile(rel, cached)) return res.sendFile(cached);
   } catch (_) {}
-  const sym = /^img\/setSymbols\/official\/([a-z0-9]+)-([a-z])\.svg$/i.exec(rel);
   if (sym) {
     const svg = await setSymbolFallback(sym[1].toLowerCase(), sym[2].toLowerCase());
     if (svg) {

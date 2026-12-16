@@ -356,8 +356,9 @@ export default function App() {
             )}
 
             <div className="grid grid-cols-[minmax(0,1fr)_260px] gap-5">
-              <div className="relative flex items-center justify-center bg-black/40 rounded-2xl border border-white/5 min-h-[560px]">
-                {preview ? <img src={preview} alt="Aperçu" className="max-h-[72vh] w-auto rounded-xl shadow-2xl" /> : <ImageIcon size={48} className="text-white/10" />}
+              {/* light grey: shows where the card really ends (art reaching the edges, corners) */}
+              <div className="relative flex items-center justify-center bg-[#c9c9ce] rounded-2xl border border-white/5 min-h-[560px]">
+                {preview ? <img src={preview} alt="Aperçu" className="max-h-[72vh] w-auto" /> : <ImageIcon size={48} className="text-black/20" />}
                 {busy && (
                   <div className="absolute inset-0 bg-black/50 rounded-2xl flex items-center justify-center gap-2 text-sm text-white/80">
                     <Loader2 size={18} className="animate-spin" /> {busy}

@@ -390,7 +390,7 @@ export class Conjurer {
 
     // 4. set symbol and collector info of the English print (the art's print)
     this.q('#set-symbol-code').value = en.set;
-    this.q('#set-symbol-rarity').value = (en.rarity || 'common')[0];
+    this.q('#set-symbol-rarity').value = ({ bonus: 'm', special: 's' } as Record<string, string>)[en.rarity] || (en.rarity || 'common')[0];
     this.q('#set-symbol-source').value = 'cardconjurer';
     w.fetchSetSymbol();
     await this.waitImage(w.setSymbol);
