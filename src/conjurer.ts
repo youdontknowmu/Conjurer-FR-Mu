@@ -87,7 +87,7 @@ function faceColors(f: ScryCard): string[] {
   if (/\bLand\b/.test(type)) {
     const t = f.oracle_text || '';
     const cols = WUBRG.filter(c => new RegExp(`Add[^.\\n]*\\{${c}\\}`).test(t));
-    for (const [n, c] of BASIC_TYPES) if (type.includes(n) && !cols.includes(c)) cols.push(c);
+    for (const [n, c] of BASIC_TYPES) if ((type.includes(n) || new RegExp(`\\b${n}\\b`).test(t)) && !cols.includes(c)) cols.push(c);
     if (/any color|any one color|any combination of colors/.test(t)) return [...WUBRG];
     return WUBRG.filter(c => cols.includes(c));
   }
@@ -262,11 +262,79 @@ export class Conjurer {
     this.importFace(en, 0);
     await sleep(1800); // auto frame runs 500 ms after the text change, then the layers load
     this.q('#autoFrame').value = 'false';
+    if (frame.pack === 'Borderless') await this.borderlessGradient(frontFace(en));
     this.importFace(fr, 0);
     await sleep(800);
     const type = String(frontFace(en).type_line || '');
     const pt = w.card.text.pt;
     if (pt && type.includes('Vehicle') && pt.text && !String(pt.text).includes('fontcolor')) pt.text = '{fontcolor#fff}' + pt.text;
+  }
+
+  /** Two-colour borderless cards: Card Conjurer's borderless rules box is the same translucent black for every
+   *  colour. Like the real two-colour borderless cards, it is tinted with both colours (flat dark tints,
+   *  half opaque), the second one fading in from the left. */
+  private async borderlessGradient(f: ScryCard) {
+    const w = this.w;
+    const { p } = this.props(f);
+    if (!p.rulesRight) return;
+    const TINT: Record<string, string> = { W: 'b3a67a', U: '1b5fa0', B: '262422', R: '8f2315', G: '1f6b35', M: 'a8842c', A: '6f7f8a', L: '6b5a4a' };
+    const tex = (x: string) => `/img/frames/cfrTint/${TINT[packLetter(x.length === 2 && x.endsWith('L') ? x[0] : x)] || '262422'}.svg`;
+    const rulesMask = { src: '/img/frames/m15/regular/m15MaskRules.png', name: 'Rules' };
+    const left = { name: `${LETTER_NAME[packLetter(p.rules[0])] || ''} Rules Tint`, src: tex(p.rules), masks: [rulesMask], opacity: 55 };
+    const right = { name: `${LETTER_NAME[packLetter(p.rulesRight[0])] || ''} Rules Tint (fondu)`, src: tex(p.rulesRight),
+      masks: [rulesMask, { src: '/img/frames/cfrFadeRight.svg', name: 'Fade' }], opacity: 55 };
+    const plain = (x: any) => ({ ...x, image: undefined, masks: (x.masks || []).map((m: any) => ({ src: m.src, name: m.name })) });
+    const list = w.card.frames.map(plain);
+    const i = list.findIndex((x: any) => x.masks.length === 1 && x.masks[0].name === 'Rules');
+    if (i < 0) return;
+    list.splice(i, 0, right, left);
+    await this.setFrames(list);
+  }
+
+  /** Borderless prints: Scryfall's art crop only keeps the classic art window (landscape), so the
+   *  portrait art had to be zoomed a lot. The whole card image is used instead, its text areas blurred
+   *  (they end up under our own translucent boxes). */
+  fullCardArt = false;
+  private async borderlessArt(url: string): Promise<boolean> {
+    const w = this.w, t = w.card.text;
+    const img = new Image();
+    await new Promise<void>((res) => { img.onload = () => res(); img.onerror = () => res(); img.src = imgUrl(url); });
+    if (!img.naturalWidth) return false;
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.drawImage(img, 0, 0);
+    const zones: [number, number][] = [];
+    const add = (o: any, pad = 0.012) => { if (o) zones.push([Math.max(0, o.y - pad), Math.min(1, o.y + o.height + pad)]); };
+    add(t.title, 0.015); add(t.type, 0.015);
+    if (t.rules) zones.push([Math.max(0, t.rules.y - 0.015), 1]);
+    for (const [y0, y1] of zones) {
+      g.save();
+      g.beginPath(); g.rect(0, y0 * H, W, (y1 - y0) * H); g.clip();
+      g.filter = `blur(${Math.round(W / 45)}px)`;
+      g.drawImage(c, 0, 0);
+      g.restore();
+    }
+    const dataUrl = c.toDataURL('image/jpeg', 0.95);
+    await new Promise<void>((resolve) => {
+      const a = w.art as HTMLImageElement;
+      const tm = setTimeout(resolve, 20000);
+      a.onload = () => { clearTimeout(tm); a.onload = w.artEdited; this.fullCardArt = true; this.placeFullCardArt(); resolve(); };
+      a.onerror = () => { clearTimeout(tm); resolve(); };
+      a.src = dataUrl;
+    });
+    return this.fullCardArt;
+  }
+  /** The whole card image covers the card exactly. */
+  private placeFullCardArt() {
+    const w = this.w;
+    this.q('#art-rotate').value = 0;
+    this.q('#art-x').value = 0;
+    this.q('#art-y').value = 0;
+    this.q('#art-zoom').value = (w.cardCanvas.width / w.art.width * 100).toFixed(2);
+    w.artEdited();
   }
 
   /** Adventure: the adventure on the left page, the card's own text on the right page. */
@@ -410,8 +478,12 @@ export class Conjurer {
     await sleep(500);
 
     // 3. English art, served by our server (same origin: the canvas stays exportable)
+    this.fullCardArt = false;
     const art = artCropOf(en, face);
-    if (art) {
+    const full = layout === 'normal' && frame.pack === 'Borderless' ? pngOf(en, face) : undefined;
+    if (full && await this.borderlessArt(full)) {
+      notes.push('Illustration prise sur la carte anglaise entière (zones de texte floutées sous les cases)');
+    } else if (art) {
       await new Promise<void>((resolve) => {
         const a = w.art as HTMLImageElement;
         const t = setTimeout(resolve, 20000);
@@ -669,7 +741,7 @@ export class Conjurer {
     await sleep(150);
   }
 
-  async refitArt() { this.w.autoFitArt(); await sleep(150); }
+  async refitArt() { if (this.fullCardArt) this.placeFullCardArt(); else this.w.autoFitArt(); await sleep(150); }
 
   /** Rendered card as PNG data URL (2010 x 2814 for M15 frames). */
   async snapshot(): Promise<string> {

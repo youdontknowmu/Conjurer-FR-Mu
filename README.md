@@ -49,6 +49,14 @@ SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être ch
 - **Symboles d'extension** récents (absents de Card Conjurer) : icône de Scryfall, colorée selon la rareté.
 - L'illustration passe par le serveur local : pas de blocage du navigateur comme avec « Via URL ».
 
+## Borderless
+
+- **Illustration** : l'*art crop* de Scryfall ne garde que la fenêtre d'illustration classique (paysage) ; sur un
+  borderless (portrait) elle devait être très agrandie. L'outil prend l'image de la **carte anglaise entière**, floute
+  ses zones de texte (elles passent sous nos cases) et la cale exactement sur la carte.
+- **Cartes bicolores** : la case de texte est teintée des deux couleurs, la seconde en fondu (Card Conjurer n'y met
+  qu'un noir translucide).
+
 ## Aventures et doubles faces
 
 - **Aventure** : cadre « livre », aventure sur la page de gauche (titre, coût, type, texte), carte sur la page de droite.

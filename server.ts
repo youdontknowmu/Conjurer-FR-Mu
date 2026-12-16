@@ -253,6 +253,15 @@ const sendCc = (file: string, rel: string, res: express.Response) => {
 };
 
 const serveCc = async (rel: string, res: express.Response) => {
+  // our own flat colour layers (tints of two-colour borderless rules boxes)
+  const tint = /^img\/frames\/cfrTint\/([0-9a-f]{6})\.svg$/i.exec(rel);
+  if (tint) return res.type('image/svg+xml').send(`<svg xmlns="http://www.w3.org/2000/svg" width="2010" height="2814"><rect width="2010" height="2814" fill="#${tint[1]}"/></svg>`);
+  // our own mask: fade from transparent (left) to opaque (right), for two-colour borderless rules boxes
+  if (rel === 'img/frames/cfrFadeRight.svg') {
+    return res.type('image/svg+xml').send(`<svg xmlns="http://www.w3.org/2000/svg" width="2010" height="2814"><defs><linearGradient id="f" x1="0" x2="1" y1="0" y2="0">`
+      + `<stop offset="0.3" stop-color="#fff" stop-opacity="0"/><stop offset="0.7" stop-color="#fff" stop-opacity="1"/></linearGradient></defs>`
+      + `<rect width="2010" height="2814" fill="url(#f)"/></svg>`);
+  }
   if (rel.includes('..')) return res.status(400).end();
   if (CC_LOCAL_DIR) {
     const local = path.join(CC_LOCAL_DIR, rel);
