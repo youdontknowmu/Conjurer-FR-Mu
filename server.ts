@@ -3,6 +3,7 @@
 //  - /cc.html       Card Conjurer creator, embedded by the tool (same origin, so the tool can drive it)
 //  - everything else under / : Card Conjurer files, downloaded on demand from GitHub and cached in ./cc-cache
 //  - /api/...       Scryfall images through the server (same origin: no tainted canvas), SCMUI Library, save
+import svgPathBounds from 'svg-path-bounds';
 import express from 'express';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -128,7 +129,7 @@ app.get('/api/img', async (req, res) => {
 
 // Set symbols newer than the pinned Card Conjurer: Scryfall's set icon, drawn like Card Conjurer's own symbols
 // (thick black outline, rarity gradient; commons black with a white outline).
-const SYMBOL_STYLE = 'cfr-symbol-v2';
+const SYMBOL_STYLE = 'cfr-symbol-v3';
 const RARITY_STOPS: Record<string, string[]> = {
   u: ['#536e78', '#99aebc', '#d9eaf3', '#99aebc', '#536e78'],
   r: ['#8b723c', '#d2bb7b', '#ebd491', '#d2bb7b', '#8b723c'],
@@ -150,6 +151,38 @@ const setIconUrl = async (set: string): Promise<string> => {
   setIconCache.set(set, url);
   return url;
 };
+/** Bounding box of the drawing itself (Scryfall icons sit in a square with margins; Card Conjurer
+ *  fits the whole image in the symbol box, so margins make the symbol small and off-place). */
+const drawingBounds = (svg: string): [number, number, number, number] | null => {
+  if (/\stransform\s*=/.test(svg)) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (a: number, b: number, c: number, d: number) => {
+    if (![a, b, c, d].every(Number.isFinite)) return;
+    x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d);
+  };
+  const attr = (tag: string, n: string) => parseFloat(new RegExp(`\\s${n}\\s*=\\s*"([-\\d.e]+)`, 'i').exec(tag)?.[1] || 'NaN');
+  try {
+    for (const m of svg.matchAll(/<path\b[^>]*\sd\s*=\s*"([^"]+)"/gi)) {
+      const [a, b, c, d] = svgPathBounds(m[1]);
+      add(a, b, c, d);
+    }
+    for (const m of svg.matchAll(/<(polygon|polyline)\b[^>]*\spoints\s*=\s*"([^"]+)"/gi)) {
+      const n = m[2].trim().split(/[\s,]+/).map(Number);
+      for (let i = 0; i + 1 < n.length; i += 2) add(n[i], n[i + 1], n[i], n[i + 1]);
+    }
+    for (const m of svg.matchAll(/<(circle|ellipse)\b[^>]*>/gi)) {
+      const cx = attr(m[0], 'cx') || 0, cy = attr(m[0], 'cy') || 0;
+      const rx = attr(m[0], m[1] === 'circle' ? 'r' : 'rx'), ry = attr(m[0], m[1] === 'circle' ? 'r' : 'ry');
+      add(cx - rx, cy - ry, cx + rx, cy + ry);
+    }
+    for (const m of svg.matchAll(/<rect\b[^>]*>/gi)) {
+      const rx = attr(m[0], 'x') || 0, ry = attr(m[0], 'y') || 0;
+      add(rx, ry, rx + attr(m[0], 'width'), ry + attr(m[0], 'height'));
+    }
+  } catch { return null; }
+  return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
+};
+
 export const styleSetSymbol = (svg: string, rarity: string): string => {
   const vbm = /viewBox\s*=\s*"([^"]+)"/i.exec(svg);
   let [x, y, w, h] = vbm ? vbm[1].trim().split(/[\s,]+/).map(Number) : [0, 0, 0, 0];
@@ -158,6 +191,8 @@ export const styleSetSymbol = (svg: string, rarity: string): string => {
     h = parseFloat(/\sheight\s*=\s*"([\d.]+)/i.exec(svg)?.[1] || '32');
     x = 0; y = 0;
   }
+  const tight = drawingBounds(svg);
+  if (tight) [x, y, w, h] = tight;
   const inner = svg
     .replace(/<\?xml[\s\S]*?\?>/g, '').replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^[\s\S]*?<svg\b[^>]*>/i, '').replace(/<\/svg>\s*$/i, '')
@@ -210,7 +245,10 @@ const serveCc = async (rel: string, res: express.Response) => {
   const cached = path.join(CC_CACHE, rel);
   const sym = /^img\/setSymbols\/official\/([a-z0-9]+)-([a-z])\.svg$/i.exec(rel);
   // symbols made by an older version of the fallback: redo them
-  if (sym && fs.existsSync(cached) && fs.readFileSync(cached, 'utf8').includes('<style>*{fill:')) fs.rmSync(cached);
+  if (sym && fs.existsSync(cached)) {
+    const head = fs.readFileSync(cached, 'utf8').slice(0, 400);
+    if (head.includes('<style>*{fill:') || (head.includes('cfr-symbol-') && !head.includes(SYMBOL_STYLE))) fs.rmSync(cached);
+  }
   if (fs.existsSync(cached)) return res.sendFile(cached);
   try {
     if (await fetchCcFile(rel, cached)) return res.sendFile(cached);

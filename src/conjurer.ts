@@ -406,6 +406,9 @@ export class Conjurer {
     if (!w.setSymbol.naturalWidth) { w.setSymbol.onerror = null; w.setSymbol.src = w.blank.src; notes.push('Symbole d’extension introuvable'); }
     this.setCollectorInfo(en, fr, opts.collectorInfo !== false);
 
+    // square corners: the image goes to SCM, which handles the cut (no need for "extend corners")
+    this.squareCorners();
+
     // 5. overlaps (P/T box, set symbol, back-face bar), then a clean render
     await sleep(600);
     const fixes = this.fixOverlaps();
@@ -429,6 +432,12 @@ export class Conjurer {
     });
     try { w.artistEdited(frontFace(en).artist || en.artist || ''); } catch (_) {}
     await this.redraw();
+  }
+
+  squareCorners() {
+    const box = this.q('#rounded-corners');
+    if (box) box.checked = false;
+    this.w.card.noCorners = true;
   }
 
   setCollectorInfo(en: ScryCard, fr: ScryCard, show: boolean) {

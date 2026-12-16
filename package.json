@@ -14,7 +14,8 @@
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1"
+    "react-dom": "^19.0.1",
+    "svg-path-bounds": "^1.0.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.14",
