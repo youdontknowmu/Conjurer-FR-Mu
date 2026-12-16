@@ -109,6 +109,8 @@ const packLetter = (x?: string) => {
 const PX_PER_PT = 2814 / 88 * 0.3528;
 /** Below this the text prints badly (real cards: about 9 pt, adventure pages about 7 pt). */
 export const MIN_TEXT_PT = 6.5;
+/** Under this, lines are tightened automatically to get a bigger text. */
+const COMFORT_PT = 7;
 /** Size step of the +/- buttons: half a point. */
 const FONT_STEP_PX = Math.round(PX_PER_PT / 2);
 const SIZE_LABELS: Record<string, string> = { rules: 'Texte', rules2: 'Texte (droite)' };
@@ -296,8 +298,14 @@ export class Conjurer {
     await sleep(300);
     // the book pages go lower than Card Conjurer's boxes: a bit more room for the (longer) French text
     const t = this.w.card.text;
-    if (t.rules) { t.rules.height = 0.9035 - t.rules.y; t.rules.__origHeight = t.rules.height; }
-    if (t.rules2) { t.rules2.x = 0.518; t.rules2.width = 0.403; t.rules2.height = 0.9035 - t.rules2.y; t.rules2.__origHeight = t.rules2.height; }
+    // (page shapes measured on the frame's bookLeft/bookRight masks: x 0.049-0.501 / 0.502-0.953, bottom 0.922)
+    const box = (o: any, x: number, y: number, right: number, bottom = 0.912) => {
+      if (!o) return;
+      Object.assign(o, { x, y, width: right - x, height: bottom - y });
+      o.__origHeight = o.height; o.__origWidth = undefined;
+    };
+    box(t.rules, 0.08, 0.731, 0.486);
+    box(t.rules2, 0.52, 0.64, 0.922);
     const ptMain = m.pt || (main.power !== undefined ? `${main.power}/${main.toughness}` : '');
     this.setTexts({
       title: m.title, mana: m.mana, type: m.type, pt: ptMain, rules2: m.rules,
@@ -447,9 +455,9 @@ export class Conjurer {
       await this.redraw(true);
       notes.push('Texte de rappel retiré pour garder une taille lisible');
     }
-    // still too small: slightly tighter lines (up to -0.1), kept only if the text gets bigger
+    // still small: slightly tighter lines (up to -0.1), kept only if the text gets bigger
     for (const z of this.textSizes()) {
-      if (z.pt >= MIN_TEXT_PT) continue;
+      if (z.pt >= COMFORT_PT) continue;
       const box = w.card.text[z.key];
       let best = { sp: this.lineSpacing(z.key), pt: z.pt };
       for (const sp of [-0.05, -0.1]) {
@@ -459,7 +467,7 @@ export class Conjurer {
       }
       box.lineSpacing = best.sp;
       await this.redraw(true);
-      if (best.sp) notes.push('Interligne resserré pour garder une taille lisible');
+      if (best.sp && !notes.includes('Interligne resserré pour un texte plus grand')) notes.push('Interligne resserré pour un texte plus grand');
     }
     return notes;
   }
