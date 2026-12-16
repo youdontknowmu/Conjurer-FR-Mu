@@ -5,6 +5,7 @@
 //  - /api/...       Scryfall images through the server (same origin: no tainted canvas), SCMUI Library, save
 import svgPathBounds from 'svg-path-bounds';
 import express from 'express';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,6 +129,104 @@ app.get('/api/img', async (req, res) => {
     res.sendFile(file);
   } catch (e: any) {
     res.status(502).send(e?.message || String(e));
+  }
+});
+
+// ---------------------------------------------------------------- AI upscale of the art (Upscayl)
+
+// The art from Scryfall is small (art crop ~626 px wide): enlarged ×4 by a real AI model before going
+// into the card, it prints far better than Card Conjurer's plain resize. Art only (no text), so a single
+// model: UltraMix Balanced, the art model of the Zone upscale preset.
+const ART_MODEL = 'ultramix-balanced-4x';
+const HD_CACHE = () => path.join(CC_CACHE, '_hd');
+interface Upscayl { bin: string; models: string }
+const findUpscayl = (): Upscayl | null => {
+  const local = process.env.LOCALAPPDATA || '', pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const dirs = [
+    ...(process.env.CFR_RESOURCES ? [path.join(process.env.CFR_RESOURCES, 'upscayl')] : []), // copy bundled with this app
+    path.join(APP_DIR, 'upscayl'), path.join(APP_DIR, '..', 'upscayl'), path.join(process.cwd(), 'upscayl'),
+    // SCMUI-MU installed (mu.7+ ships the same engine), or in development
+    path.join(local, 'Programs', 'SCMUI', 'resources', 'upscayl'), path.join(pf, 'SCMUI', 'resources', 'upscayl'),
+    'C:\\Dev\\SCM-UI_MU\\upscayl',
+    // Upscayl itself
+    path.join(local, 'Programs', 'Upscayl', 'resources'), path.join(local, 'Programs', 'upscayl', 'resources'),
+    path.join(pf, 'Upscayl', 'resources'),
+    ...(process.env.UPSCAYL_RESOURCES ? [process.env.UPSCAYL_RESOURCES] : []),
+  ];
+  for (const d of dirs) {
+    const bin = path.join(d, 'bin', process.platform === 'win32' ? 'upscayl-bin.exe' : 'upscayl-bin');
+    const models = path.join(d, 'models');
+    if (fs.existsSync(bin) && fs.existsSync(path.join(models, `${ART_MODEL}.param`))) return { bin, models };
+  }
+  return null;
+};
+let upscaylCache: { at: number; v: Upscayl | null } | null = null;
+const upscayl = () => {
+  if (!upscaylCache || Date.now() - upscaylCache.at > 30000) upscaylCache = { at: Date.now(), v: findUpscayl() };
+  return upscaylCache.v;
+};
+
+/** Original image from Scryfall, through the local cache. */
+const cachedImage = async (url: string): Promise<string> => {
+  const key = url.replace(/^https:\/\//, '').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-180);
+  const file = path.join(IMG_CACHE, key);
+  if (!fs.existsSync(file)) {
+    const r = await fetch(url, { headers: { 'User-Agent': 'ConjurerFRMu/1.0' } });
+    if (!r.ok) throw Object.assign(new Error(`Scryfall : ${r.status}`), { status: r.status });
+    fs.mkdirSync(IMG_CACHE, { recursive: true });
+    fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+  }
+  return file;
+};
+
+// one upscale at a time (the GPU is shared), same image asked twice: same job
+let hdQueue: Promise<unknown> = Promise.resolve();
+const hdJobs = new Map<string, Promise<string>>();
+const upscaleArt = (src: string, key: string): Promise<string> => {
+  const out = path.join(HD_CACHE(), `${key}.png`);
+  if (fs.existsSync(out)) return Promise.resolve(out);
+  if (hdJobs.has(key)) return hdJobs.get(key)!;
+  const job = hdQueue.then(() => new Promise<string>((resolve, reject) => {
+    const u = upscayl();
+    if (!u) return reject(new Error('Upscayl introuvable'));
+    fs.mkdirSync(HD_CACHE(), { recursive: true });
+    const tmp = out + '.part.png';
+    const p = spawn(u.bin, ['-i', src, '-o', tmp, '-m', u.models, '-n', ART_MODEL, '-s', '4', '-f', 'png'], { windowsHide: true });
+    let err = '';
+    p.stderr.on('data', d => { err += d.toString(); });
+    const timer = setTimeout(() => p.kill(), 600000);
+    p.on('error', e => { clearTimeout(timer); reject(e); });
+    p.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0 && fs.existsSync(tmp)) { fs.renameSync(tmp, out); resolve(out); }
+      else reject(new Error(`upscayl-bin (${code}) : ${err.trim().slice(-300)}`));
+    });
+  }));
+  hdQueue = job.catch(() => null);
+  hdJobs.set(key, job);
+  job.finally(() => hdJobs.delete(key));
+  return job;
+};
+
+app.get('/api/upscayl', (_req, res) => {
+  const u = upscayl();
+  res.json({ available: !!u, model: ART_MODEL, path: u?.bin || null });
+});
+
+// Art enlarged ×4 by AI (cached); the original when the engine is missing or fails (header X-Art: ai|original)
+app.get('/api/art-hd', async (req, res) => {
+  const url = String(req.query.url || '');
+  if (!/^https:\/\/cards\.scryfall\.io\//.test(url)) return res.status(400).end();
+  let src: string;
+  try { src = await cachedImage(url); } catch (e: any) { return res.status(e?.status || 502).send(e?.message || String(e)); }
+  const key = path.basename(src).replace(/\.(jpe?g|png)$/i, '') + `_${ART_MODEL}`;
+  try {
+    const hd = await upscaleArt(src, key);
+    res.set('X-Art', 'ai').type('image/png').sendFile(hd);
+  } catch (e: any) {
+    console.error('[art-hd]', e?.message || e);
+    res.set('X-Art', 'original').set('X-Art-Error', encodeURIComponent(String(e?.message || e).slice(0, 200)))
+      .type(url.includes('.png') ? 'image/png' : 'image/jpeg').sendFile(src);
   }
 });
 

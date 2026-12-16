@@ -13,5 +13,6 @@ Première version utilisée en production.
   boutons ½ pt, mode libre.
 - Symboles d'extension récents à partir de Scryfall, dessinés comme ceux de Card Conjurer.
 - Image FR officielle pour les cadres non reproductibles, note MuProxy, coins droits.
+- Illustration agrandie ×4 par IA (UltraMix Balanced, moteur Upscayl livré avec l'application) avant d'être posée dans la carte.
 - Application Windows (Electron) construite par GitHub Actions à chaque tag `v*`, avec mises à jour automatiques.
 - `Lancer Conjurer FR.bat` (développement) : mise à jour, dépendances, serveur et navigateur en un double-clic.

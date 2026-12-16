@@ -27,6 +27,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Upscayl engine bundled with the app (upscayl-bin + UltraMix Balanced, for the AI art ×4), into ./upscayl
+      - name: Fetch Upscayl engine
+        run: npm run fetch-upscayl
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build Windows installer
         run: npm run desktop:build:win
 

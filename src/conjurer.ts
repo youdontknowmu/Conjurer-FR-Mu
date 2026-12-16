@@ -332,6 +332,28 @@ export class Conjurer {
     await this.setFrames(list);
   }
 
+  /** Art enlarged ×4 by AI (Upscayl, UltraMix Balanced) before going into the card. */
+  hdArt = true;
+  private lastArt: { ai: boolean; why?: string } | null = null;
+  private async artSource(url: string): Promise<string> {
+    this.lastArt = { ai: false };
+    if (!this.hdArt) return imgUrl(url);
+    try {
+      const r = await fetch(`/api/art-hd?url=${encodeURIComponent(url)}`);
+      if (!r.ok) return imgUrl(url);
+      const why = r.headers.get('X-Art-Error');
+      this.lastArt = { ai: r.headers.get('X-Art') === 'ai', why: why ? decodeURIComponent(why) : undefined };
+      return URL.createObjectURL(await r.blob());
+    } catch (_) {
+      return imgUrl(url);
+    }
+  }
+  private artNote(): string | null {
+    if (!this.hdArt || !this.lastArt) return null;
+    return this.lastArt.ai ? 'Illustration agrandie ×4 par IA (UltraMix Balanced)'
+      : `Illustration non agrandie (${this.lastArt.why || 'moteur Upscayl indisponible'})`;
+  }
+
   /** Borderless prints: Scryfall's art crop only keeps the classic art window (landscape), so the
    *  portrait art had to be zoomed a lot. The whole card image is used instead, its text areas blurred
    *  (they end up under our own translucent boxes). */
@@ -339,7 +361,8 @@ export class Conjurer {
   private async borderlessArt(url: string): Promise<boolean> {
     const w = this.w, t = w.card.text;
     const img = new Image();
-    await new Promise<void>((res) => { img.onload = () => res(); img.onerror = () => res(); img.src = imgUrl(url); });
+    const src = await this.artSource(url);
+    await new Promise<void>((res) => { img.onload = () => res(); img.onerror = () => res(); img.src = src; });
     if (!img.naturalWidth) return false;
     const W = img.naturalWidth, H = img.naturalHeight;
     const c = document.createElement('canvas');
@@ -570,21 +593,25 @@ export class Conjurer {
 
     // 3. English art, served by our server (same origin: the canvas stays exportable)
     this.fullCardArt = false;
+    this.lastArt = null;
     const art = artCropOf(en, face);
     const full = layout !== 'adventure' && layout !== 'frontOnly' && frame.pack === 'Borderless' ? pngOf(en, face) : undefined;
     if (full && await this.borderlessArt(full)) {
       notes.push('Illustration prise sur la carte anglaise entière (zones de texte floutées sous les cases)');
     } else if (art) {
+      const src = await this.artSource(art);
       await new Promise<void>((resolve) => {
         const a = w.art as HTMLImageElement;
         const t = setTimeout(resolve, 20000);
         a.onload = () => { clearTimeout(t); try { w.autoFitArt(); } catch (_) {} a.onload = w.artEdited; resolve(); };
         a.onerror = () => { clearTimeout(t); notes.push('Illustration introuvable'); resolve(); };
-        a.src = imgUrl(art);
+        a.src = src;
       });
     } else {
       notes.push('Pas d’illustration recadrée chez Scryfall pour cette impression');
     }
+    const artNote = this.artNote();
+    if (artNote) notes.push(artNote);
     try { w.artistEdited(faceOf(en, face).artist || en.artist || ''); } catch (_) {}
 
     // 4. set symbol and collector info of the English print (the art's print)

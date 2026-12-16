@@ -9,7 +9,8 @@
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=out/server.cjs",
     "start": "npm run build && electron .",
     "lint": "tsc --noEmit",
-    "desktop:build:win": "npm run build && electron-builder --win --publish never"
+    "desktop:build:win": "npm run build && electron-builder --win --publish never",
+    "fetch-upscayl": "node scripts/fetch-upscayl.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -68,6 +69,15 @@
       "artifactName": "Conjurer-FR-Setup-${version}.${ext}",
       "uninstallDisplayName": "Conjurer FR",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "extraResources": [
+      {
+        "from": "upscayl",
+        "to": "upscayl",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
   }
 }

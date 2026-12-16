@@ -25,7 +25,7 @@ if (!app.requestSingleInstanceLock()) {
 
 function startServer(logPath) {
   server = fork(path.join(__dirname, 'out', 'server.cjs'), [], {
-    env: { ...process.env, PORT, NODE_ENV: 'production', CFR_DATA_DIR: app.getPath('userData') },
+    env: { ...process.env, PORT, NODE_ENV: 'production', CFR_DATA_DIR: app.getPath('userData'), CFR_RESOURCES: process.resourcesPath },
     stdio: 'pipe',
   });
   const log = (prefix, data) => { try { fs.appendFileSync(logPath, `${prefix} ${data}`); } catch (_) {} };

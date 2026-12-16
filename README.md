@@ -65,6 +65,16 @@ SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être ch
 - **Symboles d'extension** récents (absents de Card Conjurer) : icône de Scryfall, colorée selon la rareté.
 - L'illustration passe par le serveur local : pas de blocage du navigateur comme avec « Via URL ».
 
+## Illustration agrandie par IA
+
+L'illustration de Scryfall est petite (environ 626 px de large) : avant d'être posée dans la carte, elle est
+agrandie ×4 par **UltraMix Balanced** (le modèle « illustration » du Zone upscale de SCMUI), avec le moteur Upscayl.
+C'est sur l'image d'origine que l'IA reconstruit du détail : agrandir la carte finie dans SCMUI n'apporte presque
+rien. Option *Illustration IA ×4* (activée par défaut) ; résultats gardés en cache.
+
+Moteur : celui livré avec l'application ; sinon celui de SCMUI-MU (mu.7 et suivantes) ou d'Upscayl s'ils sont
+installés ; en développement, `npm run fetch-upscayl` le télécharge dans `./upscayl`.
+
 ## Borderless
 
 - **Illustration** : l'*art crop* de Scryfall ne garde que la fenêtre d'illustration classique (paysage) ; sur un
