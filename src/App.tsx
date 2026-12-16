@@ -425,15 +425,34 @@ export default function App() {
               <div className="space-y-4 text-xs">
                 <ToolGroup title="Taille du texte" icon={<Type size={13} />}>
                   {(cj.current?.textKeys(['title', 'type', 'rules', 'title2', 'rules2', 'pt']) || ['title', 'type', 'rules', 'pt']).map(k => [k, cj.current?.hasText('rules2') && k === 'rules' ? 'Texte aventure' : TEXT_LABELS[k]] as const).map(([k, label]) => (
-                    <div key={k} className="flex items-center justify-between">
-                      <span className="text-white/60">{label}</span>
-                      <div className="flex items-center gap-1">
-                        <IconBtn onClick={() => tool(() => cj.current!.adjustFont(k, -2))}><Minus size={12} /></IconBtn>
-                        <span className="w-8 text-center font-mono text-white/50">{cj.current?.fontOffset(k) || 0}</span>
-                        <IconBtn onClick={() => tool(() => cj.current!.adjustFont(k, 2))}><Plus size={12} /></IconBtn>
+                    <div key={k} className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/60">{label}</span>
+                        <div className="flex items-center gap-1">
+                          <IconBtn onClick={() => tool(() => cj.current!.adjustFont(k, -1))} title="½ pt plus petit"><Minus size={12} /></IconBtn>
+                          <span className={cn('w-12 text-center font-mono', (k === 'rules' || k === 'rules2') && (cj.current?.fitPt(k) || 99) < MIN_TEXT_PT ? 'text-amber-300' : 'text-white/50')}>
+                            {cj.current?.fitPt(k) ? cj.current.fitPt(k).toFixed(1).replace('.', ',') : '–'}
+                          </span>
+                          <IconBtn title="½ pt plus grand" onClick={() => tool(async () => {
+                            if (await cj.current!.adjustFont(k, 1) === 'full') {
+                              setToast({ kind: 'err', text: k.startsWith('rules') ? 'Case pleine : le texte ne peut pas grandir sans déborder. Resserre l’interligne ou raccourcis le texte.' : 'Plus de place sur la ligne : le texte ne peut pas grandir.' });
+                            }
+                          })}><Plus size={12} /></IconBtn>
+                        </div>
                       </div>
+                      {(k === 'rules' || k === 'rules2') && (
+                        <div className="flex items-center justify-between pl-3">
+                          <span className="text-white/35 text-[11px]">interligne</span>
+                          <div className="flex items-center gap-1">
+                            <IconBtn onClick={() => tool(() => cj.current!.adjustSpacing(k, -1))} title="Lignes plus serrées"><Minus size={12} /></IconBtn>
+                            <span className="w-12 text-center font-mono text-white/40">{Math.round((cj.current?.lineSpacing(k) || 0) * 100)}</span>
+                            <IconBtn onClick={() => tool(() => cj.current!.adjustSpacing(k, 1))} title="Lignes plus espacées"><Plus size={12} /></IconBtn>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
+                  <p className="text-[10px] text-white/30">Tailles à l’impression, en points. Une case pleine ne grandit pas : resserre l’interligne d’abord.</p>
                   <button onClick={() => tool(async () => { cj.current!.fixOverlaps(); })} className="w-full mt-1 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-bold text-white/70">
                     Recaler (F/E, symbole)
                   </button>

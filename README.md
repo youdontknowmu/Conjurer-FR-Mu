@@ -72,7 +72,12 @@ Chaque carte reconstruite porte la note **MuProxy** dans la ligne de collection,
 Card Conjurer réduit le texte jusqu'à ce qu'il tienne dans sa case ; le français, plus long, finit parfois très petit.
 La taille réelle à l'impression est affichée au-dessus de la carte (en points), en orange sous 6,5 pt, en rouge sous 6 pt.
 Sous 6,5 pt, le texte de rappel (entre parenthèses, en italique) de la case est retiré automatiquement ;
-*Remettre le rappel* l'annule. Les pages des aventures sont aussi un peu agrandies.
+*Remettre le rappel* l'annule. Si c'est encore trop petit, l'interligne est resserré (jusqu'à −10).
+Les pages des aventures sont aussi un peu agrandies.
+
+Dans *Taille du texte*, chaque case affiche sa taille à l'impression et chaque clic vaut ½ pt. Une case pleine ne
+peut pas grandir (Card Conjurer réduirait aussitôt le texte pour qu'il tienne) : resserrer son **interligne** libère
+la place.
 
 ## Limites connues
 

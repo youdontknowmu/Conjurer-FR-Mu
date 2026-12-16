@@ -109,6 +109,8 @@ const packLetter = (x?: string) => {
 const PX_PER_PT = 2814 / 88 * 0.3528;
 /** Below this the text prints badly (real cards: about 9 pt, adventure pages about 7 pt). */
 export const MIN_TEXT_PT = 6.5;
+/** Size step of the +/- buttons: half a point. */
+const FONT_STEP_PX = Math.round(PX_PER_PT / 2);
 const SIZE_LABELS: Record<string, string> = { rules: 'Texte', rules2: 'Texte (droite)' };
 const REMINDER = / ?\{i\}\([^)]*\)\{\/i\}/g;
 
@@ -392,6 +394,11 @@ export class Conjurer {
     else if (layout === 'modal') await this.buildModal(en, fr, face);
     else if (layout === 'transform') await this.buildTransform(en, fr, face);
     else await this.buildNormal(en, fr, frame);
+    // line spacing: back to the frame's own (a previous card may have changed it)
+    for (const t of Object.values<any>(w.card.text)) {
+      if (t.__baseSpacing === undefined) t.__baseSpacing = t.lineSpacing || 0;
+      t.lineSpacing = t.__baseSpacing;
+    }
     await sleep(500);
 
     // 3. English art, served by our server (same origin: the canvas stays exportable)
@@ -439,6 +446,20 @@ export class Conjurer {
     if (Object.keys(this.reminders).length) {
       await this.redraw(true);
       notes.push('Texte de rappel retiré pour garder une taille lisible');
+    }
+    // still too small: slightly tighter lines (up to -0.1), kept only if the text gets bigger
+    for (const z of this.textSizes()) {
+      if (z.pt >= MIN_TEXT_PT) continue;
+      const box = w.card.text[z.key];
+      let best = { sp: this.lineSpacing(z.key), pt: z.pt };
+      for (const sp of [-0.05, -0.1]) {
+        box.lineSpacing = sp;
+        await this.redraw(true);
+        if (this.fitPt(z.key) > best.pt + 0.05) best = { sp, pt: this.fitPt(z.key) };
+      }
+      box.lineSpacing = best.sp;
+      await this.redraw(true);
+      if (best.sp) notes.push('Interligne resserré pour garder une taille lisible');
     }
     return notes;
   }
@@ -547,13 +568,36 @@ export class Conjurer {
   // ---------------------------------------------------------------- quick tools
 
   /** Font size offset (Card Conjurer px) for title / type / rules / pt. */
-  async adjustFont(key: string, delta: number) {
-    const w = this.w, t = w.card.text[key];
+  /** Printed size of a text box, in points (0 when unknown). */
+  fitPt(key: string): number {
+    const t = this.w?.card?.text?.[key];
+    return t?.__fitPx ? t.__fitPx / PX_PER_PT : 0;
+  }
+
+  /** One click = half a point. Card Conjurer shrinks text that no longer fits its box, so when the box
+   *  is full a bigger size changes nothing: the change is undone and 'full' returned. */
+  async adjustFont(key: string, dir: number): Promise<'ok' | 'full'> {
+    const t = this.w.card.text[key];
+    if (!t) return 'ok';
+    const before = this.fitPt(key), old = t.fontSize;
+    t.fontSize = (parseInt(t.fontSize || '0', 10) || 0) + Math.sign(dir) * FONT_STEP_PX;
+    await this.redraw(true);
+    if (dir > 0 && this.fitPt(key) <= before + 0.05) {
+      t.fontSize = old;
+      await this.redraw(true);
+      return 'full';
+    }
+    return 'ok';
+  }
+
+  /** Line spacing of a box (Card Conjurer: extra space as a fraction of the text size; negative = tighter).
+   *  Tighter lines leave room for a bigger text in a full box. */
+  lineSpacing(key: string): number { return Number(this.w?.card?.text?.[key]?.lineSpacing || 0); }
+  async adjustSpacing(key: string, dir: number) {
+    const t = this.w.card.text[key];
     if (!t) return;
-    t.fontSize = (parseInt(t.fontSize || '0', 10) || 0) + delta;
-    w.drawText();
-    await sleep(400);
-    await this.redraw();
+    t.lineSpacing = Math.max(-0.3, Math.min(0.5, Math.round((this.lineSpacing(key) + dir * 0.05) * 100) / 100));
+    await this.redraw(true);
   }
 
   fontOffset(key: string): number {
