@@ -1,0 +1,60 @@
+# Conjurer FR (Mu)
+
+Reconstruit des cartes Magic en **français** avec le moteur de [Card Conjurer](https://github.com/Investigamer/cardconjurer) :
+texte français imprimé (Scryfall), **illustration de la version anglaise** (bien plus nette), cadre assorti à la version choisie,
+puis enregistrement direct dans la **Library de SCMUI-MU** (onglet Saved Cards).
+
+Outil personnel, complément de [SCM-UI_MU](https://github.com/youdontknowmu/SCM-UI_MU).
+
+## Lancer
+
+```powershell
+cd C:\Dev\Conjurer-FR-Mu
+npm.cmd install          # la première fois
+npm.cmd run dev
+```
+
+Puis ouvrir **http://localhost:4300/app/**. Pour un autre port : `$env:PORT=4301; npm.cmd run dev`.
+
+Card Conjurer n'est pas installé en entier (5 Go) : ses fichiers (cadres, polices, symboles) sont téléchargés
+**à la demande** depuis GitHub et gardés dans `cc-cache/`, soit quelques Mo par type de cadre utilisé.
+Avec une copie complète de Card Conjurer sur le disque : `$env:CC_LOCAL_DIR="D:\cardconjurer"` avant `npm.cmd run dev`.
+
+## Utilisation
+
+1. **Liste** : coller une liste (une carte par ligne, nom anglais ou français, format Moxfield accepté :
+   `1 Hired Claw (BLB) 140`), puis *Ajouter*.
+2. **Version anglaise** : la version de la decklist si elle est indiquée, sinon la plus récente au cadre standard.
+   Les autres versions sont à droite, avec le type de cadre (Standard, Borderless, Extended Art, ancien cadre…).
+3. **Retouches** : taille du texte (titre, type, texte, force/endurance), position et taille du symbole d'extension,
+   cadrage de l'illustration, correction du texte, ligne de collection. *Recaler* refait les ajustements automatiques.
+   L'éditeur Card Conjurer complet est disponible en bas pour tout le reste.
+4. **Dans SCMUI** : *Enregistrer dans SCMUI* écrit `Nom FR (SET numéro) FR.png` dans la Library et passe à la carte suivante.
+
+La Library est détectée automatiquement (SCMUI installé : `%APPDATA%\SCMUI\src\Library\front`,
+SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être changée dans l'en-tête.
+
+## Automatismes
+
+- **Texte français** : version française de la **même édition** que l'illustration si elle existe, sinon la plus récente.
+  Scryfall transcrit le texte tel qu'imprimé (pas d'errata sur les cartes traduites).
+- **Cadre** choisi d'après la version anglaise : borderless → *Borderless*, extended art → *Extended Art*,
+  cadres 1993/1997 → *Seventh*, 2003 → *8th*, sinon *Regular*. Les cadres spéciaux (showcase…) que Card Conjurer
+  ne sait pas reproduire passent en *Regular*, avec un avertissement.
+- **Chevauchements** : le texte de règles s'arrête au-dessus du cadre force/endurance (Card Conjurer réduit alors la police),
+  la ligne de type s'arrête avant le symbole d'extension.
+- **Symboles d'extension** récents (absents de Card Conjurer) : icône de Scryfall, colorée selon la rareté.
+- L'illustration passe par le serveur local : pas de blocage du navigateur comme avec « Via URL ».
+
+## Limites connues
+
+- Cartes double face : seule la face avant est reconstruite.
+- Planeswalkers, sagas, battles : le texte est importé, mais les cadres et zones spéciales n'ont pas été testés.
+- Card Conjurer est figé sur une version de juin 2024 (le dépôt local de référence) : les cadres plus récents
+  du site en ligne n'y sont pas.
+
+## Mentions
+
+Card Conjurer : © Kyle Burton et contributeurs. Polices, cadres et symboles Magic : © Wizards of the Coast ; ils sont
+téléchargés à la demande et ne font pas partie de ce dépôt. Données et images de cartes : [Scryfall](https://scryfall.com).
+Usage personnel, non commercial.

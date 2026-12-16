@@ -1,0 +1,89 @@
+// Scryfall client (browser side). Scryfall asks for 50-100 ms between requests.
+import type { ScryCard } from './conjurer';
+
+const API = 'https://api.scryfall.com';
+let last = 0;
+
+async function get(path: string): Promise<any | null> {
+  const wait = last + 110 - Date.now();
+  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  last = Date.now();
+  const r = await fetch(API + path, { headers: { Accept: 'application/json' } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Scryfall ${r.status}`);
+  return r.json();
+}
+
+async function searchAll(q: string, extra = '', maxPages = 3): Promise<ScryCard[]> {
+  let page = await get(`/cards/search?q=${encodeURIComponent(q)}${extra}`);
+  const out: ScryCard[] = [];
+  let n = 0;
+  while (page) {
+    out.push(...(page.data || []));
+    if (!page.has_more || ++n >= maxPages) break;
+    const next = String(page.next_page).replace(API, '');
+    page = await get(next);
+  }
+  return out;
+}
+
+/** Find a card from an English or French name. Returns an English printing (any). */
+export async function resolveCard(name: string): Promise<ScryCard | null> {
+  const n = name.trim();
+  if (!n) return null;
+  const exact = await get(`/cards/named?exact=${encodeURIComponent(n)}`);
+  if (exact) return exact;
+  const fuzzy = await get(`/cards/named?fuzzy=${encodeURIComponent(n)}`);
+  if (fuzzy) return fuzzy;
+  // French (or other language) name: search printed names
+  const ml = await searchAll(`"${n}"`, '&include_multilingual=true&unique=prints', 1);
+  const hit = ml.find(c => (c.printed_name || '').toLowerCase() === n.toLowerCase()) || ml[0];
+  if (!hit) return null;
+  const en = await searchAll(`oracleid:${hit.oracle_id} lang:en`, '&unique=prints&order=released&dir=desc', 1);
+  return en[0] || null;
+}
+
+/** All English printings with an art crop, newest first. */
+export async function englishPrints(oracleId: string): Promise<ScryCard[]> {
+  const all = await searchAll(`oracleid:${oracleId} lang:en`, '&unique=prints&order=released&dir=desc&include_extras=true', 4);
+  return all.filter(c => c.image_uris?.art_crop || c.card_faces?.[0]?.image_uris?.art_crop);
+}
+
+/** French printing: same set and number if it exists, else the newest French printing. */
+export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sameSet: boolean }> {
+  const same = await get(`/cards/${encodeURIComponent(en.set)}/${encodeURIComponent(en.collector_number)}/fr`);
+  if (same && (same.printed_name || same.card_faces?.[0]?.printed_name)) return { fr: same, sameSet: true };
+  const all = await searchAll(`oracleid:${en.oracle_id} lang:fr`, '&unique=prints&order=released&dir=desc&include_multilingual=true', 1);
+  const fr = all.find(c => c.printed_text || c.card_faces?.[0]?.printed_text) || all[0] || null;
+  return { fr, sameSet: false };
+}
+
+/** Default English printing: the decklist's set/number, else the newest regular-looking printing. */
+export function defaultPrint(prints: ScryCard[], wantSet?: string, wantNum?: string): ScryCard | undefined {
+  if (wantSet) {
+    const m = prints.find(c => c.set === wantSet.toLowerCase() && (!wantNum || c.collector_number === wantNum));
+    if (m) return m;
+  }
+  const plain = prints.find(c => c.border_color === 'black' && c.frame === '2015' && !(c.frame_effects || []).some((e: string) => ['showcase', 'extendedart', 'inverted', 'etched'].includes(e)) && !c.full_art && !c.promo);
+  return plain || prints[0];
+}
+
+export interface DeckLine { name: string; qty: number; set?: string; num?: string }
+
+/** "4 Lightning Bolt", "1x Sol Ring (LEA) 270", "1 Hired Claw (BLB) 140 *F*", or a bare name. */
+export function parseDecklist(text: string): DeckLine[] {
+  const out: DeckLine[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    let line = raw.trim();
+    if (!line || /^(\/\/|#|deck|sideboard|commander|companion|maybeboard)\b/i.test(line)) continue;
+    line = line.replace(/\s+\*[A-Z]+\*\s*$/, '').replace(/\s+#\S+.*$/, '');
+    let qty = 1;
+    const q = /^(\d+)\s*x?\s+(.+)$/i.exec(line);
+    if (q) { qty = parseInt(q[1], 10); line = q[2]; }
+    let set: string | undefined, num: string | undefined;
+    const s = /^(.+?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([^\s]+))?\s*$/.exec(line);
+    if (s) { line = s[1]; set = s[2].toLowerCase(); num = s[3]; }
+    out.push({ name: line.trim(), qty, set, num });
+  }
+  return out;
+}
