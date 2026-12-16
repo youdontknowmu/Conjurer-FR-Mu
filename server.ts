@@ -10,17 +10,23 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Folder of this file: the repository in development; out/ in the desktop app (bundled as CommonJS,
+// where __dirname exists and import.meta does not)
+const APP_DIR: string = typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
+// Built interface (vite build): ./dist in the repository, ../dist next to out/ in the desktop app
+const STATIC_DIR = fs.existsSync(path.join(APP_DIR, 'dist', 'index.html')) ? path.join(APP_DIR, 'dist') : path.join(APP_DIR, '..', 'dist');
+// Writable data (Card Conjurer cache, settings): the repository, or the app's user data folder (set by Electron)
+const DATA_DIR = process.env.CFR_DATA_DIR || APP_DIR;
 const PORT = Number(process.env.PORT || 4300);
 const isProd = process.env.NODE_ENV === 'production';
 
 // Card Conjurer source: Investigamer/cardconjurer (local-use repository), pinned commit
 const CC_REPO = 'Investigamer/cardconjurer';
 const CC_REF = process.env.CC_REF || '2fcddba8966156d484cedf54d8214996748dd5e1';
-const CC_CACHE = path.join(__dirname, 'cc-cache');
+const CC_CACHE = path.join(DATA_DIR, 'cc-cache');
 // Optional: a full local clone of Card Conjurer, used before the cache / GitHub
 const CC_LOCAL_DIR = process.env.CC_LOCAL_DIR || '';
-const CONFIG_FILE = path.join(__dirname, 'config.json');
+const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
 const app = express();
 app.use(express.json({ limit: '80mb' }));
@@ -314,8 +320,8 @@ app.get('/cc.html', async (_req, res) => {
 
 async function start() {
   if (isProd) {
-    app.use('/app', express.static(path.join(__dirname, 'dist')));
-    app.get('/app/*', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'index.html')));
+    app.use('/app', express.static(STATIC_DIR));
+    app.get('/app/*', (_req, res) => res.sendFile(path.join(STATIC_DIR, 'index.html')));
   } else {
     const { createServer } = await import('vite');
     const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa', base: '/app/' });
@@ -327,6 +333,8 @@ async function start() {
     const rel = decodeURIComponent(req.path.replace(/^\/+/, ''));
     serveCc(rel, res);
   });
-  app.listen(PORT, () => console.log(`Conjurer FR Mu : http://localhost:${PORT}/app/`));
+  const onReady = () => console.log(`Conjurer FR Mu : http://localhost:${PORT}/app/ CFR_READY`);
+  // desktop app: local only
+  if (isProd) app.listen(PORT, '127.0.0.1', onReady); else app.listen(PORT, onReady);
 }
 start();

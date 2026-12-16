@@ -6,7 +6,18 @@ puis enregistrement direct dans la **Library de SCMUI-MU** (onglet Saved Cards).
 
 Outil personnel, complément de [SCM-UI_MU](https://github.com/youdontknowmu/SCM-UI_MU).
 
-## Lancer
+## Installer (application Windows)
+
+Télécharger `Conjurer-FR-Setup-<version>.exe` dans les
+[Releases](https://github.com/youdontknowmu/Conjurer-FR-Mu/releases) et l'installer. L'application vérifie
+les mises à jour à chaque démarrage, les télécharge en arrière-plan et les installe à la fermeture
+(ou tout de suite si on accepte de redémarrer). Son cache Card Conjurer et ses réglages sont dans
+`%APPDATA%\conjurer-fr-mu`.
+
+**Publier une version** : changer `version` dans `package.json`, pousser, puis
+`git tag vX.Y.Z` et `git push origin vX.Y.Z` : GitHub Actions construit l'installateur et crée la release.
+
+## Lancer en développement
 
 Double-clic sur **`Lancer Conjurer FR.bat`** : il récupère la dernière version (`git pull`), installe ce qui manque,
 démarre le serveur et ouvre **http://localhost:4300/app/**. Fermer la fenêtre arrête le serveur.

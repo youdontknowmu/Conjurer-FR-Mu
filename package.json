@@ -6,11 +6,13 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
-    "start": "set NODE_ENV=production&& tsx server.ts",
-    "lint": "tsc --noEmit"
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=out/server.cjs",
+    "start": "npm run build && electron .",
+    "lint": "tsc --noEmit",
+    "desktop:build:win": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
@@ -24,9 +26,48 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.4",
+    "electron": "^42.11.18",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.3"
+  },
+  "main": "electron-main.cjs",
+  "author": "youdontknowmu",
+  "build": {
+    "appId": "mu.conjurer-fr",
+    "productName": "Conjurer FR",
+    "publish": {
+      "provider": "github",
+      "owner": "youdontknowmu",
+      "repo": "Conjurer-FR-Mu"
+    },
+    "directories": {
+      "output": "release/",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "out/**/*",
+      "electron-main.cjs",
+      "package.json",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Conjurer FR",
+      "artifactName": "Conjurer-FR-Setup-${version}.${ext}",
+      "uninstallDisplayName": "Conjurer FR",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

@@ -3,3 +3,5 @@ dist/
 cc-cache/
 config.json
 *.log
+out
+release
