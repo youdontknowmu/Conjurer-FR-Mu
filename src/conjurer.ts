@@ -52,6 +52,9 @@ const specialOf = (c: ScryCard) =>
 export function frameFor(c: ScryCard): FrameChoice {
   const effects: string[] = c.frame_effects || [];
   const layout = layoutOf(c);
+  if ((layout === 'modal' || layout === 'transform') && c.border_color === 'borderless') {
+    return { pack: 'Borderless', label: layout === 'modal' ? 'Borderless double face modale' : 'Borderless transformation' };
+  }
   if (layout === 'adventure' || layout === 'modal' || layout === 'transform') {
     const pack = layout === 'adventure' ? 'Adventure' : layout === 'modal' ? 'ModalRegular' : 'M15Transform';
     const label = layout === 'adventure' ? 'Aventure' : layout === 'modal' ? 'Double face modale' : 'Transformation';
@@ -131,6 +134,38 @@ const TRANSFORM_ICONS: [string, string, string][] = [
 
 /** First part of a type line ("Créature — Humain" -> "Créature"). */
 const mainType = (t: string) => String(t || '').split(/\s+[—–-]\s+/)[0].trim();
+
+/** Brightness of the bottom bar in Card Conjurer's modal frame images (measured): dark text above 140. */
+const MODAL_BAR_LUMA: Record<string, number> = {
+  a: 128, ab: 225, b: 96, bb: 175, g: 75, gb: 201, l: 111, lb: 195, m: 151, mb: 195, r: 115, rb: 212, u: 100, ub: 208, w: 144, wb: 238,
+};
+const modalBarTextColor = (letter: string, face: number) =>
+  (MODAL_BAR_LUMA[letter.toLowerCase() + (face === 1 ? 'b' : '')] ?? 0) > 140 ? 'black' : 'white';
+
+/** Text of the bottom bar of a modal face: the other face's main type, and its mana ability or mana cost. */
+function flipsideOf(en: ScryCard, fr: ScryCard, face: number) {
+  const other = faceOf(en, 1 - face), frOther = faceOf(fr, 1 - face);
+  const otherText = String(frOther.printed_text || frOther.oracle_text || '');
+  const reminder = /\bLand\b/.test(String(other.type_line || ''))
+    ? (otherText.split('\n').find(l => l.includes('{T}') && l.includes(':')) || '').trim()
+    : String(frOther.mana_cost || other.mana_cost || '');
+  return { type: mainType(frOther.printed_type_line || frOther.type_line || other.type_line), reminder };
+}
+/** Some French transcriptions of modal cards include the bottom bar (other face) in the face's text: removed. */
+function cleanModalFr(en: ScryCard, fr: ScryCard, face: number): ScryCard {
+  if (layoutOf(en) !== 'modal' || !fr?.card_faces?.[face]) return fr;
+  const bar = flipsideOf(en, fr, face);
+  const norm = (x: string) => x.replace(/[\s\u00a0\u202f]+/g, '').toLowerCase();
+  const drop = new Set([norm(bar.type), norm(bar.reminder)].filter(Boolean));
+  const copy = JSON.parse(JSON.stringify(fr));
+  const f = copy.card_faces[face];
+  if (f.printed_text) {
+    const lines = String(f.printed_text).split('\n');
+    const kept = lines.filter((l: string, i: number) => !(i > 0 && drop.has(norm(l))));
+    if (kept.length) f.printed_text = kept.join('\n');
+  }
+  return copy;
+}
 
 // ---------------------------------------------------------------- Card Conjurer handle
 
@@ -403,21 +438,61 @@ export class Conjurer {
     layers.push({ name: 'Frame', src: img(L) });
     await this.setFrames(layers);
 
-    this.importFace(fr, face);
+    this.importFace(cleanModalFr(en, fr, face), face);
     await sleep(300);
-    const frOther = faceOf(fr, 1 - face);
-    const otherType = String(other.type_line || '');
-    const otherText = String(frOther.printed_text || frOther.oracle_text || '');
-    const reminder = /\bLand\b/.test(otherType)
-      ? (otherText.split('\n').find(l => l.includes('{T}') && l.includes(':')) || '').trim()
-      : String(frOther.mana_cost || other.mana_cost || '');
-    this.setTexts({
-      flipsideType: mainType(frOther.printed_type_line || frOther.type_line || otherType),
-      flipSideReminder: reminder.replace(/{Q}/g, '{untap}'),
-    });
-    // white bar: dark text (Card Conjurer writes it in white)
+    const bar = flipsideOf(en, fr, face);
+    this.setTexts({ flipsideType: bar.type, flipSideReminder: bar.reminder.replace(/{Q}/g, '{untap}') });
+    // light bars (white, and all back faces): dark text (Card Conjurer writes it in white)
     const t = this.w.card.text;
-    for (const k of ['flipsideType', 'flipSideReminder']) if (t[k]) t[k].color = oL === 'W' ? 'black' : 'white';
+    for (const k of ['flipsideType', 'flipSideReminder']) if (t[k]) t[k].color = modalBarTextColor(oL, face);
+  }
+
+  /** Borderless double-faced cards: Card Conjurer's borderless frame (colours of this face), plus the
+   *  double-faced marks drawn over it: modal title with its arrow and bottom bar, or the transform icon. */
+  private async buildDfcBorderless(en: ScryCard, fr: ScryCard, face: number, layout: Layout) {
+    const w = this.w;
+    this.q('#autoFrame').value = 'false';
+    await this.loadPack('Borderless');
+    const me = faceOf(en, face), other = faceOf(en, 1 - face);
+    const { cols } = this.props(me);
+    const pt = me.power !== undefined ? `${me.power}/${me.toughness}` : '';
+    await w.autoBorderlessFrame(cols, me.mana_cost || '', me.type_line || '', pt);
+    await sleep(900);
+    await this.borderlessGradient(me);
+    const plain = (x: any) => ({ ...x, image: undefined, masks: (x.masks || []).map((m: any) => ({ src: m.src, name: m.name })) });
+    const list = w.card.frames.map(plain);
+    const { p } = this.props(me);
+    const o = this.props(other).p;
+    if (layout === 'modal') {
+      const back = face === 1 ? 'b' : '';
+      const img = (l: string) => `/img/frames/modal/regular/${l.toLowerCase()}${back}.png`;
+      const L = packLetter(p.frame === 'L' && p.pinline?.length === 2 ? p.pinline[0] : p.frame);
+      const oL = packLetter(o.frame === 'L' && o.pinline?.length === 2 ? o.pinline[0] : o.frame);
+      list.unshift(
+        { name: 'MDFC Title', src: img(L), masks: [{ src: '/img/frames/modal/regular/title.svg', name: 'Title' }] },
+        { name: 'Flipside', src: img(oL), masks: [{ src: '/img/frames/modal/regular/reminder.svg', name: 'Flipside' }] },
+      );
+    } else {
+      const effects: string[] = en.frame_effects || [];
+      const icons = TRANSFORM_ICONS.find(([e]) => effects.includes(e));
+      const icon = icons ? icons[face + 1] : face === 0 ? 'default.png' : 'downArrow.png';
+      list.unshift({ name: 'Transform Icon', src: `/img/frames/m15/transform/icons/${icon}`, masks: [], bounds: { x: 0.0594, y: 0.0505, width: 0.0734, height: 0.0524 } });
+    }
+    await this.setFrames(list);
+
+    this.importFace(cleanModalFr(en, fr, face), face);
+    await sleep(300);
+    const t = w.card.text;
+    if (t.title) { t.title.x = 0.1614; t.title.width = 0.7534; t.title.__origWidth = undefined; }
+    if (layout === 'modal') {
+      const bar = flipsideOf(en, fr, face);
+      const oL = packLetter(o.frame === 'L' && o.pinline?.length === 2 ? o.pinline[0] : o.frame);
+      const color = modalBarTextColor(oL, face);
+      t.flipsideType = { name: 'Flipside Type', text: bar.type, x: 0.068, y: 0.892, width: 0.364, height: 0.0391, size: 0.0234, color, oneLine: true, font: 'belerenb' };
+      t.flipSideReminder = { name: 'Flipside Text', text: bar.reminder.replace(/{Q}/g, '{untap}'), x: 0.068, y: 0.892, width: 0.364, height: 0.0391, size: 0.0258, color, oneLine: true, align: 'right' };
+    } else {
+      delete t.flipsideType; delete t.flipSideReminder;
+    }
   }
 
   /** Transforming double-faced cards: front or back frame, transform icon, back P/T on the front. */
@@ -467,6 +542,7 @@ export class Conjurer {
     // 1-2. frame, text boxes and French text
     this.q('#import-language').value = 'fr';
     if (layout === 'adventure') await this.buildAdventure(en, fr);
+    else if ((layout === 'modal' || layout === 'transform') && en.border_color === 'borderless') await this.buildDfcBorderless(en, fr, face, layout);
     else if (layout === 'modal') await this.buildModal(en, fr, face);
     else if (layout === 'transform') await this.buildTransform(en, fr, face);
     else await this.buildNormal(en, fr, frame);
@@ -480,7 +556,7 @@ export class Conjurer {
     // 3. English art, served by our server (same origin: the canvas stays exportable)
     this.fullCardArt = false;
     const art = artCropOf(en, face);
-    const full = layout === 'normal' && frame.pack === 'Borderless' ? pngOf(en, face) : undefined;
+    const full = layout !== 'adventure' && layout !== 'frontOnly' && frame.pack === 'Borderless' ? pngOf(en, face) : undefined;
     if (full && await this.borderlessArt(full)) {
       notes.push('Illustration prise sur la carte anglaise entière (zones de texte floutées sous les cases)');
     } else if (art) {

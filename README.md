@@ -54,6 +54,8 @@ SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être ch
 - **Illustration** : l'*art crop* de Scryfall ne garde que la fenêtre d'illustration classique (paysage) ; sur un
   borderless (portrait) elle devait être très agrandie. L'outil prend l'image de la **carte anglaise entière**, floute
   ses zones de texte (elles passent sous nos cases) et la cale exactement sur la carte.
+- **Doubles faces borderless** (Pathways de Secret Lair…) : cadre borderless avec l'illustration de chaque face
+  entière, plus le titre à flèche et la barre du bas des modales (ou l'icône de transformation).
 - **Cartes bicolores** : la case de texte est teintée des deux couleurs, la seconde en fondu (Card Conjurer n'y met
   qu'un noir translucide).
 
@@ -89,7 +91,7 @@ tests) laisse *+* agrandir la case vers le bas : à vérifier à l'œil, le text
 
 ## Limites connues
 
-- Cadres spéciaux des aventures et doubles faces (borderless, extended art, Storybook) : cadre standard à la place.
+- Cadres spéciaux des aventures (borderless, Storybook) et doubles faces extended art : cadre standard à la place.
 - Cartes split, flip, aftermath : seule la première moitié est reconstruite.
 - Planeswalkers, sagas, battles : le texte est importé, mais les cadres et zones spéciales n'ont pas été testés.
 - Card Conjurer est figé sur une version de juin 2024 (le dépôt local de référence) : les cadres plus récents
