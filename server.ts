@@ -236,11 +236,27 @@ const fetchCcFile = (rel: string, dest: string): Promise<boolean> => {
   return p;
 };
 
+/** Small patches to Card Conjurer's code, applied when serving it.
+ *  writeText: remember the size the text was finally drawn at (it shrinks text to fit its box). */
+const CC_PATCHES: Record<string, [string, string][]> = {
+  'js/creator-23.js': [[
+    '//should manage vertical centering here',
+    'textObject.__fitPx = startingTextSize + parseInt(textObject.fontSize || \'0\'); //should manage vertical centering here',
+  ]],
+};
+const sendCc = (file: string, rel: string, res: express.Response) => {
+  const patches = CC_PATCHES[rel];
+  if (!patches) return res.sendFile(file);
+  let txt = fs.readFileSync(file, 'utf8');
+  for (const [from, to] of patches) txt = txt.replace(from, to);
+  res.set('Cache-Control', 'no-cache').type('application/javascript').send(txt);
+};
+
 const serveCc = async (rel: string, res: express.Response) => {
   if (rel.includes('..')) return res.status(400).end();
   if (CC_LOCAL_DIR) {
     const local = path.join(CC_LOCAL_DIR, rel);
-    if (fs.existsSync(local) && fs.statSync(local).isFile()) return res.sendFile(local);
+    if (fs.existsSync(local) && fs.statSync(local).isFile()) return sendCc(local, rel, res);
   }
   const cached = path.join(CC_CACHE, rel);
   const sym = /^img\/setSymbols\/official\/([a-z0-9]+)-([a-z])\.svg$/i.exec(rel);
@@ -249,9 +265,9 @@ const serveCc = async (rel: string, res: express.Response) => {
     const head = fs.readFileSync(cached, 'utf8').slice(0, 400);
     if (head.includes('<style>*{fill:') || (head.includes('cfr-symbol-') && !head.includes(SYMBOL_STYLE))) fs.rmSync(cached);
   }
-  if (fs.existsSync(cached)) return res.sendFile(cached);
+  if (fs.existsSync(cached)) return sendCc(cached, rel, res);
   try {
-    if (await fetchCcFile(rel, cached)) return res.sendFile(cached);
+    if (await fetchCcFile(rel, cached)) return sendCc(cached, rel, res);
   } catch (_) {}
   if (sym) {
     const svg = await setSymbolFallback(sym[1].toLowerCase(), sym[2].toLowerCase());

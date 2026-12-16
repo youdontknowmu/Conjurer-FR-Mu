@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ZoomIn, ZoomOut, Maximize, Layers, FolderOpen, Search,
   Image as ImageIcon, Type, RefreshCw, Trash2, SlidersHorizontal,
 } from 'lucide-react';
-import { Conjurer, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, pngOf, hasRealFrenchScan, type ScryCard } from './conjurer';
+import { Conjurer, MIN_TEXT_PT, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, pngOf, hasRealFrenchScan, type ScryCard } from './conjurer';
 import { resolveCard, englishPrints, frenchFor, defaultPrint, parseDecklist, type DeckLine } from './scryfall';
 
 const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -385,9 +385,28 @@ export default function App() {
             {current?.error && (
               <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex gap-2"><AlertTriangle size={14} className="shrink-0" />{current.error}</div>
             )}
+{current?.fr && cj.current && cj.current.textSizes().length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {cj.current.textSizes().map(z => (
+                  <span key={z.key} title={`Taille à l’impression (minimum conseillé ${String(MIN_TEXT_PT).replace('.', ',')} pt)`}
+                    className={cn('text-[10px] px-2 py-1 rounded-lg border font-mono',
+                      z.pt < MIN_TEXT_PT - 0.5 ? 'bg-red-500/15 border-red-500/40 text-red-300'
+                        : z.pt < MIN_TEXT_PT ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                        : 'bg-white/5 border-white/10 text-white/50')}>
+                    {z.pt < MIN_TEXT_PT ? '⚠ ' : ''}{z.label} : {z.pt.toFixed(1).replace('.', ',')} pt{z.pt < MIN_TEXT_PT ? ' — trop petit à l’impression' : ''}
+                  </span>
+                ))}
+              </div>
+            )}
             {!!current?.notes?.length && (
               <div className="mb-4 flex flex-wrap gap-1.5">
                 {current.notes.map(n => <span key={n} className="text-[10px] px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-white/60">{n}</span>)}
+                {current.notes.includes('Texte de rappel retiré pour garder une taille lisible') && (
+                  <button onClick={() => tool(() => cj.current!.restoreReminders()).then(() => patch(current.id, { notes: current.notes!.filter(n => !n.startsWith('Texte de rappel retiré')) }))}
+                    className="text-[10px] px-2 py-1 rounded-lg bg-primary-600/20 border border-primary-500/30 text-primary-300 hover:bg-primary-600/30">
+                    Remettre le rappel
+                  </button>
+                )}
               </div>
             )}
 

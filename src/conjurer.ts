@@ -105,6 +105,13 @@ const packLetter = (x?: string) => {
   return LETTER_NAME[x] ? x : 'A';
 };
 
+/** Printed size: the card canvas is 2814 px for 88 mm, 1 pt = 0.3528 mm. */
+const PX_PER_PT = 2814 / 88 * 0.3528;
+/** Below this the text prints badly (real cards: about 9 pt, adventure pages about 7 pt). */
+export const MIN_TEXT_PT = 6.5;
+const SIZE_LABELS: Record<string, string> = { rules: 'Texte', rules2: 'Texte (droite)' };
+const REMINDER = / ?\{i\}\([^)]*\)\{\/i\}/g;
+
 const PT_BOUNDS = { x: 0.7573, y: 0.8848, width: 0.188, height: 0.0733 };
 const CROWN_BOUNDS = { height: 0.1667, width: 0.9454, x: 0.0274, y: 0.0191 };
 const CROWN_COVER = { name: 'Legend Crown Border Cover', src: '/img/black.png', masks: [], bounds: { height: 0.0177, width: 0.9214, x: 0.0394, y: 0.0277 } };
@@ -193,6 +200,7 @@ export class Conjurer {
       w.artFromScryfall = realArtFromScryfall;
     }
     const t = w.card.text;
+    for (const k of ['title', 'type']) if (t[k]?.text) t[k].text = String(t[k].text).replace(/[ \u00a0]{2,}/g, ' ').trim();
     return { title: t.title?.text || '', mana: t.mana?.text || '', type: t.type?.text || '', rules: t.rules?.text || '', pt: t.pt?.text || '' };
   }
 
@@ -284,6 +292,10 @@ export class Conjurer {
     await sleep(300);
     const m = this.importFace(fr, 0);
     await sleep(300);
+    // the book pages go lower than Card Conjurer's boxes: a bit more room for the (longer) French text
+    const t = this.w.card.text;
+    if (t.rules) { t.rules.height = 0.9035 - t.rules.y; t.rules.__origHeight = t.rules.height; }
+    if (t.rules2) { t.rules2.x = 0.518; t.rules2.width = 0.403; t.rules2.height = 0.9035 - t.rules2.y; t.rules2.__origHeight = t.rules2.height; }
     const ptMain = m.pt || (main.power !== undefined ? `${main.power}/${main.toughness}` : '');
     this.setTexts({
       title: m.title, mana: m.mana, type: m.type, pt: ptMain, rules2: m.rules,
@@ -415,7 +427,38 @@ export class Conjurer {
     if (fixes.length) notes.push(...fixes);
     await sleep(900);
     await this.redraw(true);
+
+    // 6. text too small to print well: drop reminder text (in parentheses, italic) from that box
+    this.reminders = {};
+    for (const z of this.textSizes()) {
+      const box = w.card.text[z.key];
+      if (z.pt >= MIN_TEXT_PT || !new RegExp(REMINDER.source).test(box.text)) continue;
+      this.reminders[z.key] = box.text;
+      box.text = box.text.replace(REMINDER, '');
+    }
+    if (Object.keys(this.reminders).length) {
+      await this.redraw(true);
+      notes.push('Texte de rappel retiré pour garder une taille lisible');
+    }
     return notes;
+  }
+
+  /** Text of boxes before their reminder text was removed (to put it back). */
+  reminders: Record<string, string> = {};
+
+  async restoreReminders() {
+    const t = this.w.card.text;
+    for (const [k, v] of Object.entries(this.reminders)) if (t[k]) t[k].text = v;
+    this.reminders = {};
+    await this.redraw(true);
+  }
+
+  /** Size the rules boxes are printed at, in points (Card Conjurer shrinks text to fit). */
+  textSizes(): { key: string; label: string; pt: number }[] {
+    const t = this.w?.card?.text || {};
+    return Object.keys(SIZE_LABELS)
+      .filter(k => t[k] && String(t[k].text || '').trim() && t[k].__fitPx)
+      .map(k => ({ key: k, label: this.hasText('rules2') && k === 'rules' ? 'Texte aventure' : SIZE_LABELS[k], pt: t[k].__fitPx / PX_PER_PT }));
   }
 
   /** Replace only the art (another English print), keep everything else. */

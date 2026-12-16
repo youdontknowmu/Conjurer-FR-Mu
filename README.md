@@ -67,6 +67,13 @@ Zone upscale dans SCMUI). Pour une double face, le verso part dans `double_sided
 
 Chaque carte reconstruite porte la note **MuProxy** dans la ligne de collection, après la rareté.
 
+## Taille du texte
+
+Card Conjurer réduit le texte jusqu'à ce qu'il tienne dans sa case ; le français, plus long, finit parfois très petit.
+La taille réelle à l'impression est affichée au-dessus de la carte (en points), en orange sous 6,5 pt, en rouge sous 6 pt.
+Sous 6,5 pt, le texte de rappel (entre parenthèses, en italique) de la case est retiré automatiquement ;
+*Remettre le rappel* l'annule. Les pages des aventures sont aussi un peu agrandies.
+
 ## Limites connues
 
 - Cadres spéciaux des aventures et doubles faces (borderless, extended art, Storybook) : cadre standard à la place.
