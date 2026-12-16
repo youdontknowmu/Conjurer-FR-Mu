@@ -54,12 +54,29 @@ app.post('/api/library', (req, res) => {
 });
 
 // Save a rendered card (PNG data URL) into the SCMUI library (front)
-app.post('/api/save', (req, res) => {
+// Save Scryfall's own image of the French print as is (original frame), same naming rules as /api/save
+app.post('/api/save-remote', async (req, res) => {
+  const url = String(req.body?.url || '');
+  if (!/^https:\/\/cards\.scryfall\.io\//.test(url)) return res.status(400).json({ error: 'URL non autorisée' });
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'ConjurerFRMu/1.0' } });
+    if (!r.ok) throw new Error(`Scryfall : ${r.status}`);
+    const buf = Buffer.from(await r.arrayBuffer());
+    const mime = url.includes('.png') ? 'image/png' : 'image/jpeg';
+    req.body.dataUrl = `data:${mime};base64,${buf.toString('base64')}`;
+    return saveHandler(req, res);
+  } catch (e: any) {
+    res.status(502).json({ error: e?.message || String(e) });
+  }
+});
+
+const saveHandler = (req: express.Request, res: express.Response) => {
   try {
     const frontDir = readConfig().libraryPath || libraryCandidates().find(c => c.exists)?.path;
     if (!frontDir) return res.status(400).json({ error: 'Aucune Library SCMUI trouvée : choisis le dossier dans l’en-tête.' });
-    const m = /^data:image\/png;base64,(.+)$/.exec(String(req.body?.dataUrl || ''));
+    const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(String(req.body?.dataUrl || ''));
     if (!m) return res.status(400).json({ error: 'Image invalide' });
+    const ext = m[1] === 'jpeg' ? 'jpg' : 'png';
     // SCM pairs a back with its front by file name: Library/double_sided/<same name as in front>
     let dir = frontDir;
     if (req.body?.folder === 'double_sided') {
@@ -71,18 +88,19 @@ app.post('/api/save', (req, res) => {
     const base = String(req.body?.filename || 'carte').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || 'carte';
     fs.mkdirSync(dir, { recursive: true });
     let name = base;
-    if (fs.existsSync(path.join(dir, `${name}.png`)) && !req.body?.overwrite) {
+    if (fs.existsSync(path.join(dir, `${name}.${ext}`)) && !req.body?.overwrite) {
       let i = 2;
-      while (fs.existsSync(path.join(dir, `${base} ${i}.png`))) i++;
+      while (fs.existsSync(path.join(dir, `${base} ${i}.${ext}`))) i++;
       name = `${base} ${i}`;
     }
-    const file = path.join(dir, `${name}.png`);
-    fs.writeFileSync(file, Buffer.from(m[1], 'base64'));
+    const file = path.join(dir, `${name}.${ext}`);
+    fs.writeFileSync(file, Buffer.from(m[2], 'base64'));
     res.json({ ok: true, path: file, name });
   } catch (e: any) {
     res.status(500).json({ error: e?.message || String(e) });
   }
-});
+};
+app.post('/api/save', saveHandler);
 
 // ---------------------------------------------------------------- Scryfall images (same origin)
 

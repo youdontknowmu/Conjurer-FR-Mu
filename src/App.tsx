@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ZoomIn, ZoomOut, Maximize, Layers, FolderOpen, Search,
   Image as ImageIcon, Type, RefreshCw, Trash2, SlidersHorizontal,
 } from 'lucide-react';
-import { Conjurer, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, type ScryCard } from './conjurer';
+import { Conjurer, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, pngOf, hasRealFrenchScan, type ScryCard } from './conjurer';
 import { resolveCard, englishPrints, frenchFor, defaultPrint, parseDecklist, type DeckLine } from './scryfall';
 
 const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -101,6 +101,7 @@ export default function App() {
     if (!(fr.printed_text || fr.card_faces?.[0]?.printed_text || fr.printed_name)) throw new Error('Impression française sans texte imprimé chez Scryfall');
     setBusy('Reconstruction…');
     const notes = await c.rebuild(en, fr, { collectorInfo: collector, face });
+    if (sameSet && frameFor(en).warning && hasRealFrenchScan(fr) && pngOf(fr, 0)) notes.push('« Image FR officielle » garde le cadre d’origine de cette version');
     if (!sameSet) notes.unshift(`Texte français pris dans ${String(fr.set).toUpperCase()} (pas de version française de ${String(en.set).toUpperCase()})`);
     const keep = item.en?.id === en.id ? {} : { frontName: undefined };
     patch(item.id, { status: item.status === 'saved' ? 'saved' : 'ready', en, fr, frSameSet: sameSet, notes, face, ...keep, ...(prints ? { prints } : {}), error: undefined });
@@ -190,6 +191,34 @@ export default function App() {
         const next = items.slice(idx + 1).find(i => i.status !== 'saved');
         if (next) { setBusy(''); await openItem(next); return; }
       }
+    } catch (e: any) {
+      setToast({ kind: 'err', text: e.message });
+    }
+    setBusy('');
+  };
+
+  /** Keep the official French image as is (original frame, e.g. showcase), front and back. */
+  const saveOfficial = async () => {
+    if (!current?.fr || !current.en) return;
+    setBusy('Image FR officielle…');
+    try {
+      const name = faceOf(current.fr, 0).printed_name || current.fr.printed_name || current.fr.name;
+      const filename = `${name} (${String(current.fr.set).toUpperCase()} ${current.fr.collector_number}) FR officielle`;
+      const post = async (body: any) => {
+        const r = await fetch('/api/save-remote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'Échec de l’enregistrement');
+        return d;
+      };
+      const d = await post({ url: pngOf(current.fr, 0), filename });
+      if (isDoubleFaced(current.en) && pngOf(current.fr, 1)) {
+        await post({ url: pngOf(current.fr, 1), filename: d.name, folder: 'double_sided', overwrite: true });
+      }
+      patch(current.id, { status: 'saved', savedPath: d.path });
+      setToast({ kind: 'ok', text: `Image FR officielle enregistrée : ${d.path.split(/[\\/]/).pop()}. Pense à la Zone upscale dans SCMUI.` });
+      const idx = items.findIndex(i => i.id === current.id);
+      const next = items.slice(idx + 1).find(i => i.status !== 'saved');
+      if (next) { setBusy(''); await openItem(next); return; }
     } catch (e: any) {
       setToast({ kind: 'err', text: e.message });
     }
@@ -321,6 +350,13 @@ export default function App() {
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
+                {current?.fr && current.en && current.frSameSet && hasRealFrenchScan(current.fr) && pngOf(current.fr, 0) && (
+                  <button onClick={saveOfficial} disabled={!!busy}
+                    className="px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold flex items-center gap-2 disabled:opacity-40"
+                    title="Enregistre telle quelle l’image Scryfall de cette version en français : cadre d’origine (showcase…), 745×1040 px, à passer en Zone upscale dans SCMUI">
+                    <ImageIcon size={14} /> Image FR officielle
+                  </button>
+                )}
                 <button onClick={() => current && !busy && openItem(current)} disabled={!current || !!busy}
                   className="px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold flex items-center gap-2 disabled:opacity-40" title="Tout refaire">
                   <RefreshCw size={14} /> Refaire

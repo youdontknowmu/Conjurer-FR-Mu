@@ -24,6 +24,11 @@ export function layoutOf(c: ScryCard): Layout {
     default: return 'normal';
   }
 }
+/** Scryfall's own image of a (French) print, highest quality first. */
+export const pngOf = (c: ScryCard, face = 0): string | undefined =>
+  c?.card_faces?.[face]?.image_uris?.png || c?.image_uris?.png || c?.card_faces?.[face]?.image_uris?.large;
+/** The French print has its own real scan (not an English placeholder). */
+export const hasRealFrenchScan = (fr: ScryCard) => fr?.lang === 'fr' && fr.image_status !== 'placeholder' && fr.image_status !== 'missing';
 export const isDoubleFaced = (c: ScryCard) => ['modal', 'transform'].includes(layoutOf(c));
 
 /** Face i of a card (the card itself when it has no faces). */
@@ -53,7 +58,11 @@ export function frameFor(c: ScryCard): FrameChoice {
     const odd = c.border_color === 'borderless' ? 'borderless' : effects.includes('extendedart') ? 'extended art' : specialOf(c);
     return { pack, label, warning: odd ? `Cadre ${odd} non reproduit pour ce type de carte : cadre standard utilisé` : undefined };
   }
-  if (c.border_color === 'borderless') return { pack: 'Borderless', label: 'Borderless' };
+  if (c.border_color === 'borderless') {
+    const special = specialOf(c);
+    return { pack: 'Borderless', label: special ? `Borderless ${special}` : 'Borderless',
+      warning: special ? `Cadre ${special} de l’extension non reproductible : borderless générique utilisé` : undefined };
+  }
   if (effects.includes('extendedart')) return { pack: 'M15BoxTopper', label: 'Extended Art' };
   if (c.frame === '1993' || c.frame === '1997') return { pack: 'Seventh', label: 'Ancien cadre (7e)' };
   if (c.frame === '2003') return { pack: '8th', label: 'Cadre moderne (8e)' };
@@ -433,6 +442,7 @@ export class Conjurer {
     set('#info-set', String(en.set || '').toUpperCase());
     set('#info-language', 'FR');
     set('#info-year', String((en.released_at || '').slice(0, 4) || new Date().getFullYear()));
+    set('#info-note', 'MuProxy');
     try { w.bottomInfoEdited(); } catch (_) {}
   }
 

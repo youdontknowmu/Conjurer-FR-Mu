@@ -58,6 +58,15 @@ SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être ch
   Barre du bas des modales (type et coût ou mana de l'autre face), icônes de transformation (soleil/lune, boussole…),
   force/endurance du verso sur le recto.
 
+## Cadres d'extension (showcase)
+
+Les cadres propres à une extension (Bloomburrow, Duskmourn…) ne sont pas dans Card Conjurer : la carte est refaite
+en cadre générique, avec un avertissement. Quand Scryfall a l'image de **cette version en français**, le bouton
+**Image FR officielle** l'enregistre telle quelle dans la Library (cadre d'origine, 745×1040 px : à passer en
+Zone upscale dans SCMUI). Pour une double face, le verso part dans `double_sided` sous le même nom.
+
+Chaque carte reconstruite porte la note **MuProxy** dans la ligne de collection, après la rareté.
+
 ## Limites connues
 
 - Cadres spéciaux des aventures et doubles faces (borderless, extended art, Storybook) : cadre standard à la place.
