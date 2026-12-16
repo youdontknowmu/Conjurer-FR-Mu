@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0
+
+Première version utilisée en production.
+
+- Reconstruction en français avec Card Conjurer : texte imprimé de Scryfall, illustration de la version anglaise,
+  cadre choisi sur le texte anglais (couronnes légendaires, terrains, artefacts, véhicules).
+- Aventures, doubles faces modales et transformation (recto dans `front`, verso dans `double_sided` sous le même nom),
+  doubles faces borderless.
+- Borderless : illustration de la carte anglaise entière (zones de texte floutées), case de texte bicolore en fondu.
+- Taille du texte à l'impression affichée en points, rappel retiré et interligne resserré quand c'est trop petit,
+  boutons ½ pt, mode libre.
+- Symboles d'extension récents à partir de Scryfall, dessinés comme ceux de Card Conjurer.
+- Image FR officielle pour les cadres non reproductibles, note MuProxy, coins droits.
+- `Lancer Conjurer FR.bat` : mise à jour, dépendances, serveur et navigateur en un double-clic.

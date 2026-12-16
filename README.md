@@ -8,6 +8,11 @@ Outil personnel, complément de [SCM-UI_MU](https://github.com/youdontknowmu/SCM
 
 ## Lancer
 
+Double-clic sur **`Lancer Conjurer FR.bat`** : il récupère la dernière version (`git pull`), installe ce qui manque,
+démarre le serveur et ouvre **http://localhost:4300/app/**. Fermer la fenêtre arrête le serveur.
+
+À la main :
+
 ```powershell
 cd C:\Dev\Conjurer-FR-Mu
 npm.cmd install          # la première fois
