@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ZoomIn, ZoomOut, Maximize, Layers, FolderOpen, Search,
   Image as ImageIcon, Type, RefreshCw, Trash2, SlidersHorizontal,
 } from 'lucide-react';
-import { Conjurer, frameFor, smallOf, normalOf, frontFace, type ScryCard } from './conjurer';
+import { Conjurer, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, type ScryCard } from './conjurer';
 import { resolveCard, englishPrints, frenchFor, defaultPrint, parseDecklist, type DeckLine } from './scryfall';
 
 const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -21,7 +21,16 @@ interface Item {
   frSameSet?: boolean;
   notes?: string[];
   savedPath?: string;
+  /** double-faced cards: face shown (0 front, 1 back) and the file name used for the front */
+  face?: number;
+  frontName?: string;
 }
+
+const TEXT_LABELS: Record<string, string> = {
+  title: 'Titre', type: 'Type', rules: 'Texte', pt: 'F/E',
+  title2: 'Titre aventure', type2: 'Type aventure', rules2: 'Texte (page droite)',
+  flipsideType: 'Barre verso : type', flipSideReminder: 'Barre verso : texte', reminder: 'F/E du verso',
+};
 
 let nextId = 1;
 
@@ -84,17 +93,17 @@ export default function App() {
   };
 
   // ---------------------------------------------------------------- rebuild
-  const rebuild = async (item: Item, en: ScryCard, prints?: ScryCard[]) => {
+  const rebuild = async (item: Item, en: ScryCard, prints?: ScryCard[], face = 0) => {
     const c = cj.current!;
     setBusy('Texte français…');
     const { fr, sameSet } = await frenchFor(en);
     if (!fr) throw new Error('Pas d’impression française chez Scryfall pour cette carte');
     if (!(fr.printed_text || fr.card_faces?.[0]?.printed_text || fr.printed_name)) throw new Error('Impression française sans texte imprimé chez Scryfall');
     setBusy('Reconstruction…');
-    const notes = await c.rebuild(en, fr, { collectorInfo: collector });
+    const notes = await c.rebuild(en, fr, { collectorInfo: collector, face });
     if (!sameSet) notes.unshift(`Texte français pris dans ${String(fr.set).toUpperCase()} (pas de version française de ${String(en.set).toUpperCase()})`);
-    if (en.card_faces && !en.image_uris) notes.push('Carte double face : seule la face avant est reconstruite');
-    patch(item.id, { status: 'ready', en, fr, frSameSet: sameSet, notes, ...(prints ? { prints } : {}), error: undefined });
+    const keep = item.en?.id === en.id ? {} : { frontName: undefined };
+    patch(item.id, { status: item.status === 'saved' ? 'saved' : 'ready', en, fr, frSameSet: sameSet, notes, face, ...keep, ...(prints ? { prints } : {}), error: undefined });
     await snap();
   };
 
@@ -104,7 +113,7 @@ export default function App() {
     if (item.status === 'ready' || item.status === 'saved') {
       // re-render that card (Card Conjurer holds one card at a time)
       setBusy('Reconstruction…');
-      try { await rebuild(item, item.en!, item.prints); } catch (e: any) { patch(item.id, { status: 'error', error: e.message }); }
+      try { await rebuild(item, item.en!, item.prints, item.face || 0); } catch (e: any) { patch(item.id, { status: 'error', error: e.message }); }
       setBusy('');
       return;
     }
@@ -132,22 +141,50 @@ export default function App() {
   const choosePrint = async (en: ScryCard) => {
     if (!current) return;
     setBusy('Changement de version…');
-    try { await rebuild(current, en); } catch (e: any) { setToast({ kind: 'err', text: e.message }); }
+    try { await rebuild({ ...current, status: 'ready' }, en, undefined, 0); } catch (e: any) { setToast({ kind: 'err', text: e.message }); }
+    setBusy('');
+  };
+
+  const showFace = async (face: number) => {
+    if (!current?.en || busy || (current.face || 0) === face) return;
+    setBusy(face ? 'Verso…' : 'Recto…');
+    try { await rebuild(current, current.en, undefined, face); } catch (e: any) { setToast({ kind: 'err', text: e.message }); }
     setBusy('');
   };
 
   const save = async (andNext = true) => {
     if (!current?.fr || !current.en) return;
+    const dfc = isDoubleFaced(current.en), face = current.face || 0;
     setBusy('Enregistrement…');
     try {
       const dataUrl = await cj.current!.snapshot();
-      const name = frontFace(current.fr).printed_name || current.fr.printed_name || current.fr.name;
+      const name = faceOf(current.fr, 0).printed_name || current.fr.printed_name || current.fr.name;
       const filename = `${name} (${String(current.en.set).toUpperCase()} ${current.en.collector_number}) FR`;
-      const r = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl, filename }) });
+      // back face: same file name as the front, in Library/double_sided (that is how SCM pairs them)
+      const body = dfc && face === 1
+        ? { dataUrl, filename: current.frontName || filename, folder: 'double_sided', overwrite: true }
+        : { dataUrl, filename };
+      const r = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Échec de l’enregistrement');
+      const file = d.path.split(/[\\/]/).pop();
+      if (dfc && face === 0) {
+        patch(current.id, { frontName: d.name });
+        setToast({ kind: 'ok', text: `Recto enregistré : ${file}. Vérifie le verso puis enregistre-le.` });
+        setBusy('Verso…');
+        await rebuild({ ...current, frontName: d.name }, current.en, undefined, 1);
+        patch(current.id, { frontName: d.name });
+        setBusy('');
+        return;
+      }
+      if (dfc && !current.frontName) {
+        patch(current.id, { savedPath: d.path });
+        setToast({ kind: 'err', text: `Verso enregistré (double_sided/${file}), mais le recto ne l’est pas encore.` });
+        setBusy('');
+        return;
+      }
       patch(current.id, { status: 'saved', savedPath: d.path });
-      setToast({ kind: 'ok', text: `Enregistrée dans SCMUI : ${d.path.split(/[\\/]/).pop()}` });
+      setToast({ kind: 'ok', text: dfc ? `Verso enregistré dans double_sided : ${file}` : `Enregistrée dans SCMUI : ${file}` });
       if (andNext) {
         const idx = items.findIndex(i => i.id === current.id);
         const next = items.slice(idx + 1).find(i => i.status !== 'saved');
@@ -277,10 +314,10 @@ export default function App() {
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="min-w-0">
                 <h2 className="text-2xl font-bold tracking-tight truncate">
-                  {current?.fr ? (frontFace(current.fr).printed_name || current.fr.printed_name) : current?.line.name || 'Conjurer FR'}
+                  {current?.fr ? (faceOf(current.fr, current.face || 0).printed_name || current.fr.printed_name) : current?.line.name || 'Conjurer FR'}
                 </h2>
                 <p className="text-white/40 text-sm truncate">
-                  {current?.en ? `${frontFace(current.en).name || current.en.name} · illustration ${String(current.en.set).toUpperCase()} #${current.en.collector_number} · cadre ${frame?.label}` : 'Ajoute des cartes à gauche pour commencer.'}
+                  {current?.en ? `${faceOf(current.en, current.face || 0).name || current.en.name} · illustration ${String(current.en.set).toUpperCase()} #${current.en.collector_number} · cadre ${frame?.label}` : 'Ajoute des cartes à gauche pour commencer.'}
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
@@ -290,11 +327,25 @@ export default function App() {
                 </button>
                 <button onClick={() => save(true)} disabled={!current?.fr || !!busy}
                   className="px-4 py-2 bg-primary-600 hover:bg-primary-500 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg shadow-primary-600/20 disabled:opacity-40">
-                  <Save size={14} /> Enregistrer dans SCMUI
+                  <Save size={14} /> {current?.en && isDoubleFaced(current.en) ? ((current.face || 0) === 0 ? 'Enregistrer le recto' : 'Enregistrer le verso') : 'Enregistrer dans SCMUI'}
                 </button>
               </div>
             </div>
 
+            {current?.en && current.fr && isDoubleFaced(current.en) && (
+              <div className="mb-4 flex items-center gap-2">
+                {[0, 1].map(f => (
+                  <button key={f} onClick={() => showFace(f)} disabled={!!busy}
+                    className={cn('px-3 py-1.5 rounded-xl border text-xs font-bold disabled:opacity-60',
+                      (current.face || 0) === f ? 'bg-primary-600 border-primary-500' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10')}>
+                    {f === 0 ? 'Recto' : 'Verso'} · {faceOf(current.fr, f).printed_name || faceOf(current.en, f).name}
+                  </button>
+                ))}
+                <span className="text-[10px] text-white/40">
+                  {current.frontName ? `Recto enregistré : ${current.frontName}.png — le verso ira dans double_sided sous le même nom` : 'Le verso est enregistré dans double_sided, sous le même nom que le recto'}
+                </span>
+              </div>
+            )}
             {current?.error && (
               <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex gap-2"><AlertTriangle size={14} className="shrink-0" />{current.error}</div>
             )}
@@ -317,7 +368,7 @@ export default function App() {
               {/* Quick tools */}
               <div className="space-y-4 text-xs">
                 <ToolGroup title="Taille du texte" icon={<Type size={13} />}>
-                  {([['title', 'Titre'], ['type', 'Type'], ['rules', 'Texte'], ['pt', 'F/E']] as const).map(([k, label]) => (
+                  {(cj.current?.textKeys(['title', 'type', 'rules', 'title2', 'rules2', 'pt']) || ['title', 'type', 'rules', 'pt']).map(k => [k, cj.current?.hasText('rules2') && k === 'rules' ? 'Texte aventure' : TEXT_LABELS[k]] as const).map(([k, label]) => (
                     <div key={k} className="flex items-center justify-between">
                       <span className="text-white/60">{label}</span>
                       <div className="flex items-center gap-1">
@@ -359,7 +410,7 @@ export default function App() {
                   </label>
                 </ToolGroup>
 
-                {current?.fr && <TextEditor cj={cj} onDone={snap} key={current.id + ':' + current.en?.id} />}
+                {current?.fr && <TextEditor cj={cj} onDone={snap} key={current.id + ':' + current.en?.id + ':' + (current.face || 0)} />}
               </div>
             </div>
           </section>
@@ -443,8 +494,9 @@ function Pad({ onMove }: { onMove: (dx: number, dy: number) => void }) {
 function TextEditor({ cj, onDone }: { cj: { current: Conjurer | null }; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
+  const keys = cj.current?.textKeys(['title', 'type', 'rules', 'title2', 'type2', 'rules2', 'flipsideType', 'flipSideReminder']) || ['title', 'type', 'rules'];
   useEffect(() => {
-    if (open && cj.current) setVals({ title: cj.current.textOf('title'), type: cj.current.textOf('type'), rules: cj.current.textOf('rules') });
+    if (open && cj.current) setVals(Object.fromEntries(keys.map(k => [k, cj.current!.textOf(k)])));
   }, [open]);
   return (
     <div className="p-3 rounded-xl bg-black/30 border border-white/5 space-y-2">
@@ -454,13 +506,16 @@ function TextEditor({ cj, onDone }: { cj: { current: Conjurer | null }; onDone: 
       </button>
       {open && (
         <div className="space-y-2">
-          {(['title', 'type', 'rules'] as const).map(k => (
-            <textarea key={k} value={vals[k] || ''} rows={k === 'rules' ? 6 : 1}
-              onChange={e => setVals(v => ({ ...v, [k]: e.target.value }))}
-              className="w-full bg-black/40 border border-white/5 rounded-lg p-2 text-[11px] font-mono focus:outline-none focus:border-primary-500/50" />
+          {keys.map(k => (
+            <label key={k} className="block space-y-0.5">
+              <span className="text-[10px] text-white/40">{TEXT_LABELS[k] || k}</span>
+              <textarea value={vals[k] || ''} rows={k.startsWith('rules') ? 5 : 1}
+                onChange={e => setVals(v => ({ ...v, [k]: e.target.value }))}
+                className="w-full bg-black/40 border border-white/5 rounded-lg p-2 text-[11px] font-mono focus:outline-none focus:border-primary-500/50" />
+            </label>
           ))}
           <button onClick={async () => {
-            for (const k of ['title', 'type', 'rules']) if (vals[k] !== cj.current!.textOf(k)) await cj.current!.setText(k, vals[k]);
+            for (const k of keys) if (vals[k] !== undefined && vals[k] !== cj.current!.textOf(k)) await cj.current!.setText(k, vals[k]);
             cj.current!.fixOverlaps();
             await new Promise(r => setTimeout(r, 700));
             await cj.current!.redraw();

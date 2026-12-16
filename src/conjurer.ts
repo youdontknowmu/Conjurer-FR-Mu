@@ -8,32 +8,113 @@ export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const imgUrl = (url: string) => `/api/img?url=${encodeURIComponent(url)}`;
 
 export const frontFace = (c: ScryCard) => (c?.card_faces && !c.image_uris ? c.card_faces[0] : c);
-export const artCropOf = (c: ScryCard): string | undefined => c?.image_uris?.art_crop || c?.card_faces?.[0]?.image_uris?.art_crop;
+export const artCropOf = (c: ScryCard, face = 0): string | undefined =>
+  c?.card_faces?.[face]?.image_uris?.art_crop || c?.image_uris?.art_crop || c?.card_faces?.[0]?.image_uris?.art_crop;
 export const smallOf = (c: ScryCard): string | undefined => c?.image_uris?.small || c?.card_faces?.[0]?.image_uris?.small;
 export const normalOf = (c: ScryCard): string | undefined => c?.image_uris?.normal || c?.card_faces?.[0]?.image_uris?.normal;
+
+/** How the card is rebuilt. */
+export type Layout = 'normal' | 'adventure' | 'modal' | 'transform' | 'frontOnly';
+export function layoutOf(c: ScryCard): Layout {
+  switch (c?.layout) {
+    case 'adventure': return 'adventure';
+    case 'modal_dfc': return 'modal';
+    case 'transform': return 'transform';
+    case 'split': case 'flip': case 'reversible_card': case 'double_faced_token': return 'frontOnly';
+    default: return 'normal';
+  }
+}
+export const isDoubleFaced = (c: ScryCard) => ['modal', 'transform'].includes(layoutOf(c));
+
+/** Face i of a card (the card itself when it has no faces). */
+export const faceOf = (c: ScryCard, i: number): ScryCard => {
+  if (!c?.card_faces) return c;
+  const f = c.card_faces[i] || c.card_faces[0];
+  // adventure faces: Scryfall may keep power/toughness on the card only
+  if (i === 0 && f.power === undefined && c.power !== undefined) return { ...f, power: c.power, toughness: c.toughness };
+  return f;
+};
 
 // ---------------------------------------------------------------- frame for a print
 
 export interface FrameChoice { pack: string; label: string; warning?: string }
 
+const specialOf = (c: ScryCard) =>
+  (c.frame_effects || []).find((e: string) => ['showcase', 'inverted', 'shatteredglass', 'textless'].includes(e))
+  || (c.promo_types || []).find((p: string) => ['boosterfun', 'poster'].includes(p));
+
 /** Card Conjurer auto-frame pack matching a Scryfall print. */
 export function frameFor(c: ScryCard): FrameChoice {
   const effects: string[] = c.frame_effects || [];
+  const layout = layoutOf(c);
+  if (layout === 'adventure' || layout === 'modal' || layout === 'transform') {
+    const pack = layout === 'adventure' ? 'Adventure' : layout === 'modal' ? 'ModalRegular' : 'M15Transform';
+    const label = layout === 'adventure' ? 'Aventure' : layout === 'modal' ? 'Double face modale' : 'Transformation';
+    const odd = c.border_color === 'borderless' ? 'borderless' : effects.includes('extendedart') ? 'extended art' : specialOf(c);
+    return { pack, label, warning: odd ? `Cadre ${odd} non reproduit pour ce type de carte : cadre standard utilisé` : undefined };
+  }
   if (c.border_color === 'borderless') return { pack: 'Borderless', label: 'Borderless' };
   if (effects.includes('extendedart')) return { pack: 'M15BoxTopper', label: 'Extended Art' };
   if (c.frame === '1993' || c.frame === '1997') return { pack: 'Seventh', label: 'Ancien cadre (7e)' };
   if (c.frame === '2003') return { pack: '8th', label: 'Cadre moderne (8e)' };
   if (effects.includes('etched')) return { pack: 'Etched', label: 'Etched' };
   if (c.full_art && !(c.type_line || '').includes('Basic')) return { pack: 'FullArtNew', label: 'Full art' };
-  const special = effects.find(e => ['showcase', 'inverted', 'shatteredglass', 'textless'].includes(e))
-    || (c.promo_types || []).find((p: string) => ['boosterfun', 'poster'].includes(p));
+  const special = specialOf(c);
   return {
     pack: 'M15Regular-1', label: 'Standard',
     warning: special ? `Cadre spécial (${special}) non reproductible : cadre standard utilisé` : undefined,
   };
 }
 
+// ---------------------------------------------------------------- frame layers (adventure, DFC)
+
+const WUBRG = ['W', 'U', 'B', 'R', 'G'];
+const BASIC_TYPES: [string, string][] = [['Plains', 'W'], ['Island', 'U'], ['Swamp', 'B'], ['Mountain', 'R'], ['Forest', 'G']];
+const LETTER_NAME: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', M: 'Multicolored', A: 'Artifact', L: 'Land' };
+
+/** Colours of an English face, the way the frame shows them (lands: the mana they add). */
+function faceColors(f: ScryCard): string[] {
+  const type = f.type_line || '';
+  if (/\bLand\b/.test(type)) {
+    const t = f.oracle_text || '';
+    const cols = WUBRG.filter(c => new RegExp(`Add[^.\\n]*\\{${c}\\}`).test(t));
+    for (const [n, c] of BASIC_TYPES) if (type.includes(n) && !cols.includes(c)) cols.push(c);
+    if (/any color|any one color|any combination of colors/.test(t)) return [...WUBRG];
+    return WUBRG.filter(c => cols.includes(c));
+  }
+  if (Array.isArray(f.colors) && f.colors.length) return WUBRG.filter(c => f.colors.includes(c));
+  const cost = String(f.mana_cost || '').toUpperCase();
+  return WUBRG.filter(c => cost.includes(c));
+}
+
+/** One of the letters the adventure / DFC frame images exist for (W U B R G M A L). */
+const packLetter = (x?: string) => {
+  if (!x) return 'A';
+  x = x.toUpperCase();
+  if (x.length === 2 && x.endsWith('L')) return 'L';
+  if (x === 'C' || x === 'V') return 'A';
+  return LETTER_NAME[x] ? x : 'A';
+};
+
+const PT_BOUNDS = { x: 0.7573, y: 0.8848, width: 0.188, height: 0.0733 };
+const CROWN_BOUNDS = { height: 0.1667, width: 0.9454, x: 0.0274, y: 0.0191 };
+const CROWN_COVER = { name: 'Legend Crown Border Cover', src: '/img/black.png', masks: [], bounds: { height: 0.0177, width: 0.9214, x: 0.0394, y: 0.0277 } };
+
+/** Transform icons by Scryfall frame effect: [front, back]. */
+const TRANSFORM_ICONS: [string, string, string][] = [
+  ['sunmoondfc', 'sun.svg', 'moon.svg'],
+  ['compasslanddfc', 'compass.svg', 'land.svg'],
+  ['originpwdfc', 'spark.svg', 'planeswalker.svg'],
+  ['mooneldrazidfc', 'fullmoon.svg', 'emrakul.svg'],
+  ['fandfc', 'fanClosed.svg', 'fanOpen.svg'],
+];
+
+/** First part of a type line ("Créature — Humain" -> "Créature"). */
+const mainType = (t: string) => String(t || '').split(/\s+[—–-]\s+/)[0].trim();
+
 // ---------------------------------------------------------------- Card Conjurer handle
+
+interface FaceText { title: string; mana: string; type: string; rules: string; pt: string }
 
 export class Conjurer {
   constructor(private iframe: HTMLIFrameElement) {}
@@ -85,36 +166,215 @@ export class Conjurer {
     await sleep(150);
   }
 
-  /** Full rebuild: French text of `fr`, art of the English print `en`, frame of `en`. */
-  async rebuild(en: ScryCard, fr: ScryCard, opts: { collectorInfo?: boolean } = {}): Promise<string[]> {
+  /** Card Conjurer's own import of one face (text processing: italics, quotes, mana codes, P/T).
+   *  Its art download is disabled: we put the English art in afterwards. */
+  private importFace(c: ScryCard, index: number): FaceText {
     const w = this.w;
-    const notes: string[] = [];
-    await this.ready();
-
-    // 1. frame pack for the English print (loads the frame version: text boxes, art box...)
-    const frame = frameFor(en);
-    if (frame.warning) notes.push(frame.warning);
-    this.q('#autoFrame').value = frame.pack;
-    w.setAutoFrame();
-    await sleep(1500);
-
-    // 2. French text, without letting Card Conjurer fetch the (low quality) French art
     const realArtFromScryfall = w.artFromScryfall;
     w.artFromScryfall = () => {};
     try {
-      this.q('#import-language').value = 'fr';
       const list: any[] = [];
-      w.processScryfallCard(JSON.parse(JSON.stringify(fr)), list);
+      w.processScryfallCard(JSON.parse(JSON.stringify(c)), list);
       w.importCard(list);
+      if (index > 0 && list[index]) {
+        this.q('#import-index').value = String(index);
+        w.changeCardIndex();
+      }
     } finally {
       w.artFromScryfall = realArtFromScryfall;
     }
-    await sleep(1200);
-    // a frame update can be queued by the import (autoframe on type/colour): let it settle
+    const t = w.card.text;
+    return { title: t.title?.text || '', mana: t.mana?.text || '', type: t.type?.text || '', rules: t.rules?.text || '', pt: t.pt?.text || '' };
+  }
+
+  /** Load a frame pack (text boxes, art box, set symbol box) without auto frame. */
+  private async loadPack(pack: string) {
+    const w = this.w;
+    if (w.autoFramePack === pack && w.card.version !== '__loading') return;
+    w.card.version = '__loading';
+    w.loadScript(`/js/frames/pack${pack}.js`);
+    w.autoFramePack = pack;
+    const t0 = Date.now();
+    while (w.card.version === '__loading' && Date.now() - t0 < 15000) await sleep(100);
+    if (w.card.version === '__loading') {
+      // version not loaded automatically: click "Load Frame Version" ourselves
+      try { this.q('#loadFrameVersion').click(); } catch (_) {}
+      await sleep(800);
+    }
+    await sleep(300);
+  }
+
+  /** Replace the frame layers (list: top layer first, as Card Conjurer's auto frames do). */
+  private async setFrames(layers: any[]) {
+    const w = this.w;
+    w.card.frames = [];
+    const list = this.q('#frame-list');
+    if (list) list.innerHTML = '';
+    w.card.frames = layers.map(l => ({ masks: [], ...l }));
+    w.card.frames.reverse();
+    for (const f of w.card.frames) await w.addFrame([], f);
+    w.card.frames.reverse();
+    await sleep(900);
+  }
+
+  private props(f: ScryCard) {
+    const cols = faceColors(f);
+    const pt = f.power !== undefined ? `${f.power}/${f.toughness}` : '';
+    return { cols, p: this.w.cardFrameProperties(cols, f.mana_cost || '', f.type_line || '', pt) };
+  }
+
+  private setTexts(values: Record<string, string>) {
+    const t = this.w.card.text;
+    for (const [k, v] of Object.entries(values)) if (t[k]) t[k].text = v;
+  }
+
+  // ---------------------------------------------------------------- builders
+
+  /** Regular cards: the frame is chosen on the English text (Card Conjurer's auto frame only
+   *  understands English: Land, Legendary, Artifact, Vehicle, "Add {G}"...), then frozen,
+   *  then the French text replaces the English one. */
+  private async buildNormal(en: ScryCard, fr: ScryCard, frame: FrameChoice) {
+    const w = this.w;
+    this.q('#autoFrame').value = frame.pack;
+    w.setAutoFrame();
+    await sleep(1500);
+    this.importFace(en, 0);
+    await sleep(1800); // auto frame runs 500 ms after the text change, then the layers load
+    this.q('#autoFrame').value = 'false';
+    this.importFace(fr, 0);
     await sleep(800);
+    const type = String(frontFace(en).type_line || '');
+    const pt = w.card.text.pt;
+    if (pt && type.includes('Vehicle') && pt.text && !String(pt.text).includes('fontcolor')) pt.text = '{fontcolor#fff}' + pt.text;
+  }
+
+  /** Adventure: the adventure on the left page, the card's own text on the right page. */
+  private async buildAdventure(en: ScryCard, fr: ScryCard) {
+    const w = this.w;
+    this.q('#autoFrame').value = 'false';
+    await this.loadPack('Adventure');
+    const main = faceOf(en, 0), adv = faceOf(en, 1);
+    const { p } = this.props(main);
+    const advCols = faceColors(adv);
+    const L = packLetter(p.frame), advL = advCols.length > 1 ? 'M' : advCols.length ? advCols[0] : L;
+    const img = (l: string) => `/img/frames/adventure/regular/${l.toLowerCase()}.png`;
+    const layers: any[] = [];
+    if (String(main.type_line || '').includes('Legendary')) {
+      layers.push({ name: `${LETTER_NAME[packLetter(p.typeTitle)]} Legend Crown`, src: `/img/frames/m15/crowns/m15Crown${packLetter(p.typeTitle)}.png`, bounds: CROWN_BOUNDS }, CROWN_COVER);
+    }
+    if (p.pt) layers.push({ name: `${p.pt} Power/Toughness`, src: `/img/frames/m15/regular/m15PT${p.pt === 'V' ? 'V' : p.pt}.png`, bounds: PT_BOUNDS });
+    if (advL !== L) layers.push({ name: `${LETTER_NAME[advL]} Frame`, src: img(advL), masks: [{ src: '/img/frames/adventure/regular/bookLeft.png', name: 'Rules (Left)' }] });
+    if (p.pinlineRight && !/L$/.test(p.pinline || '')) {
+      layers.push({ name: `${LETTER_NAME[packLetter(p.pinlineRight)]} Frame`, src: img(packLetter(p.pinlineRight)), masks: [{ src: '/img/frames/adventure/regular/pinline.svg', name: 'Pinline' }, { src: '/img/frames/maskRightHalf.png', name: 'Right Half' }] });
+      layers.push({ name: `${LETTER_NAME[packLetter(p.pinline)]} Frame`, src: img(packLetter(p.pinline)), masks: [{ src: '/img/frames/adventure/regular/pinline.svg', name: 'Pinline' }] });
+    }
+    layers.push({ name: `${LETTER_NAME[L]} Frame`, src: img(L) });
+    await this.setFrames(layers);
+
+    const a = this.importFace(fr, 1);
+    await sleep(300);
+    const m = this.importFace(fr, 0);
+    await sleep(300);
+    const ptMain = m.pt || (main.power !== undefined ? `${main.power}/${main.toughness}` : '');
+    this.setTexts({
+      title: m.title, mana: m.mana, type: m.type, pt: ptMain, rules2: m.rules,
+      title2: a.title, mana2: a.mana, type2: a.type, rules: a.rules,
+    });
+  }
+
+  /** Modal double-faced cards (pathways, ZNR spells // lands): one face at a time. */
+  private async buildModal(en: ScryCard, fr: ScryCard, face: number) {
+    this.q('#autoFrame').value = 'false';
+    await this.loadPack('ModalRegular');
+    const me = faceOf(en, face), other = faceOf(en, 1 - face);
+    const { p } = this.props(me);
+    const o = this.props(other).p;
+    const back = face === 1 ? 'b' : '';
+    const img = (l: string) => `/img/frames/modal/regular/${l.toLowerCase()}${back}.png`;
+    const L = packLetter(p.frame), oL = packLetter(o.frame === 'L' && o.pinline && o.pinline.length === 2 ? o.pinline[0] : o.frame);
+    const layers: any[] = [];
+    if (String(me.type_line || '').includes('Legendary')) {
+      layers.push({ name: 'Legend Crown', src: `/img/frames/modal/crowns/regular/${packLetter(p.typeTitle).toLowerCase()}.png`, bounds: CROWN_BOUNDS }, CROWN_COVER);
+    }
+    if (p.pt) layers.push({ name: 'Power/Toughness', src: `/img/frames/m15/regular/m15PT${p.pt}.png`, bounds: PT_BOUNDS });
+    layers.push({ name: 'Flipside', src: img(oL), masks: [{ src: '/img/frames/modal/regular/reminder.svg', name: 'Flipside' }] });
+    // coloured lands (pathways): land frame with a coloured pinline
+    const pin = L === 'L' && p.pinline && p.pinline.length === 2 ? p.pinline[0] : (p.pinline && packLetter(p.pinline) !== L ? packLetter(p.pinline) : null);
+    if (pin) layers.push({ name: 'Pinline', src: img(pin), masks: [{ src: '/img/frames/modal/regular/pinline.svg', name: 'Pinline' }] });
+    layers.push({ name: 'Frame', src: img(L) });
+    await this.setFrames(layers);
+
+    this.importFace(fr, face);
+    await sleep(300);
+    const frOther = faceOf(fr, 1 - face);
+    const otherType = String(other.type_line || '');
+    const otherText = String(frOther.printed_text || frOther.oracle_text || '');
+    const reminder = /\bLand\b/.test(otherType)
+      ? (otherText.split('\n').find(l => l.includes('{T}') && l.includes(':')) || '').trim()
+      : String(frOther.mana_cost || other.mana_cost || '');
+    this.setTexts({
+      flipsideType: mainType(frOther.printed_type_line || frOther.type_line || otherType),
+      flipSideReminder: reminder.replace(/{Q}/g, '{untap}'),
+    });
+    // white bar: dark text (Card Conjurer writes it in white)
+    const t = this.w.card.text;
+    for (const k of ['flipsideType', 'flipSideReminder']) if (t[k]) t[k].color = oL === 'W' ? 'black' : 'white';
+  }
+
+  /** Transforming double-faced cards: front or back frame, transform icon, back P/T on the front. */
+  private async buildTransform(en: ScryCard, fr: ScryCard, face: number) {
+    this.q('#autoFrame').value = 'false';
+    await this.loadPack(face === 0 ? 'M15TransformFront' : 'M15TransformBack');
+    const me = faceOf(en, face), other = faceOf(en, 1 - face);
+    const { p } = this.props(me);
+    const side = face === 0 ? 'front' : 'back';
+    const img = (l: string) => `/img/frames/m15/transform/regular/${side}${l}.png`;
+    const L = packLetter(p.frame);
+    const effects: string[] = en.frame_effects || [];
+    const icons = TRANSFORM_ICONS.find(([e]) => effects.includes(e));
+    const icon = icons ? icons[face + 1] : face === 0 ? 'default.png' : 'downArrow.png';
+    const layers: any[] = [
+      { name: 'Transform Icon', src: `/img/frames/m15/transform/icons/${icon}`, bounds: { x: 0.0594, y: 0.0505, width: 0.0734, height: 0.0524 } },
+    ];
+    if (String(me.type_line || '').includes('Legendary')) {
+      layers.push({ name: 'Legend Crown', src: `/img/frames/m15/transform/crowns/regular/${packLetter(p.typeTitle).toLowerCase()}.png`, bounds: CROWN_BOUNDS }, CROWN_COVER);
+    }
+    if (p.pt) {
+      const ptL = face === 0 ? p.pt : (p.pt === 'C' ? 'A' : p.pt);
+      layers.push({ name: 'Power/Toughness', src: face === 0 ? `/img/frames/m15/regular/m15PT${ptL}.png` : `/img/frames/m15/transform/regular/pt${ptL}.png`, bounds: PT_BOUNDS });
+    }
+    const pin = L === 'L' && p.pinline && p.pinline.length === 2 ? p.pinline[0] : null;
+    if (pin) layers.push({ name: 'Pinline', src: img(pin), masks: [{ src: `/img/frames/m15/transform/regular/maskPinline${face === 0 ? 'Front' : 'Back'}.png`, name: 'Pinline' }] });
+    layers.push({ name: 'Frame', src: img(L) });
+    await this.setFrames(layers);
+
+    this.importFace(fr, face);
+    await sleep(300);
+    if (face === 0) this.setTexts({ reminder: other.power !== undefined ? `${other.power}/${other.toughness}` : '' });
+  }
+
+  /** Full rebuild: French text of `fr`, art of the English print `en`, frame of `en`.
+   *  face: 0 front, 1 back (double-faced cards). */
+  async rebuild(en: ScryCard, fr: ScryCard, opts: { collectorInfo?: boolean; face?: number } = {}): Promise<string[]> {
+    const w = this.w;
+    const notes: string[] = [];
+    await this.ready();
+    const layout = layoutOf(en);
+    const face = isDoubleFaced(en) ? (opts.face || 0) : 0;
+    const frame = frameFor(en);
+    if (frame.warning) notes.push(frame.warning);
+    if (layout === 'frontOnly') notes.push(`Mise en page ${en.layout} non gérée : seule la première moitié est reconstruite`);
+
+    // 1-2. frame, text boxes and French text
+    this.q('#import-language').value = 'fr';
+    if (layout === 'adventure') await this.buildAdventure(en, fr);
+    else if (layout === 'modal') await this.buildModal(en, fr, face);
+    else if (layout === 'transform') await this.buildTransform(en, fr, face);
+    else await this.buildNormal(en, fr, frame);
+    await sleep(500);
 
     // 3. English art, served by our server (same origin: the canvas stays exportable)
-    const art = artCropOf(en);
+    const art = artCropOf(en, face);
     if (art) {
       await new Promise<void>((resolve) => {
         const a = w.art as HTMLImageElement;
@@ -126,7 +386,7 @@ export class Conjurer {
     } else {
       notes.push('Pas d’illustration recadrée chez Scryfall pour cette impression');
     }
-    try { w.artistEdited(frontFace(en).artist || en.artist || ''); } catch (_) {}
+    try { w.artistEdited(faceOf(en, face).artist || en.artist || ''); } catch (_) {}
 
     // 4. set symbol and collector info of the English print (the art's print)
     this.q('#set-symbol-code').value = en.set;
@@ -137,7 +397,7 @@ export class Conjurer {
     if (!w.setSymbol.naturalWidth) { w.setSymbol.onerror = null; w.setSymbol.src = w.blank.src; notes.push('Symbole d’extension introuvable'); }
     this.setCollectorInfo(en, fr, opts.collectorInfo !== false);
 
-    // 5. overlaps (P/T box, set symbol), then a clean render
+    // 5. overlaps (P/T box, set symbol, back-face bar), then a clean render
     await sleep(600);
     const fixes = this.fixOverlaps();
     if (fixes.length) notes.push(...fixes);
@@ -176,36 +436,56 @@ export class Conjurer {
     try { w.bottomInfoEdited(); } catch (_) {}
   }
 
-  /** Keep the rules text above the P/T box and the type line clear of the set symbol. */
+  /** Keep the rules text above the P/T box (and the back-face bar of modal cards),
+   *  and the type line clear of the set symbol. */
   fixOverlaps(): string[] {
     const w = this.w, card = w.card, out: string[] = [];
-    const r = card.text.rules, pt = card.text.pt, t = card.text.type;
-    if (r && pt && pt.text && String(pt.text).trim()) {
+    const t = card.text.type;
+    const obstacles = ['pt', 'flipsideType', 'flipSideReminder', 'reminder']
+      .map(k => card.text[k]).filter((o: any) => o && o.text && String(o.text).trim());
+    for (const key of ['rules', 'rules2']) {
+      const r = card.text[key];
+      if (!r) continue;
       if (r.__origHeight === undefined) r.__origHeight = r.height;
-      const ptTop = pt.y - 0.004;
-      if (r.y + r.__origHeight > ptTop) {
-        r.height = ptTop - r.y;
-        out.push('Texte raccourci au-dessus de la force/endurance');
+      r.height = r.__origHeight;
+      for (const o of obstacles) {
+        const ox = o.x ?? 0, ow = o.width ?? 1;
+        const overlapX = r.x < ox + ow && ox < r.x + r.width;
+        const top = o.y - 0.004;
+        if (overlapX && top > r.y + 0.05 && r.y + r.height > top) {
+          r.height = top - r.y;
+          if (o === card.text.pt) out.push('Texte raccourci au-dessus de la force/endurance');
+        }
       }
+    }
+    // titles stop before their mana cost (long French names: Card Conjurer then shrinks them)
+    for (const [tk, mk] of [['title', 'mana'], ['title2', 'mana2']]) {
+      const ti = card.text[tk], ma = card.text[mk];
+      if (!ti) continue;
+      if (ti.__origWidth === undefined) ti.__origWidth = ti.width;
+      ti.width = ti.__origWidth;
+      const n = (String(ma?.text || '').match(/\{[^}]+\}/g) || []).length;
+      if (!ma || !n) continue;
+      const symW = (ma.height || 0.034) * (2814 / 2010) * 1.12;
+      const manaLeft = (ma.x || 0) + (ma.width || 0) - n * symW;
+      ti.width = Math.min(ti.__origWidth, manaLeft - 0.012 - ti.x);
     }
     if (t && card.setSymbolBounds && w.setSymbol?.naturalWidth > 1) {
       if (t.__origWidth === undefined) t.__origWidth = t.width;
       const b = card.setSymbolBounds;
       const symLeft = b.horizontal === 'right' ? b.x - b.width : b.horizontal === 'center' ? b.x - b.width / 2 : b.x;
       const right = symLeft - 0.008;
-      if (t.x + t.__origWidth > right) {
-        t.width = right - t.x;
-      }
+      t.width = Math.min(t.__origWidth, right - t.x);
     }
     // drawText only: textEdited() would also re-run the auto frame, which resets the text boxes
     try { w.drawText(); } catch (_) {}
-    return out;
+    return [...new Set(out)];
   }
 
   // ---------------------------------------------------------------- quick tools
 
   /** Font size offset (Card Conjurer px) for title / type / rules / pt. */
-  async adjustFont(key: 'title' | 'type' | 'rules' | 'pt', delta: number) {
+  async adjustFont(key: string, delta: number) {
     const w = this.w, t = w.card.text[key];
     if (!t) return;
     t.fontSize = (parseInt(t.fontSize || '0', 10) || 0) + delta;
@@ -253,6 +533,10 @@ export class Conjurer {
     await sleep(100);
     return this.w.cardCanvas.toDataURL('image/png');
   }
+
+  hasText(key: string): boolean { return !!this.w?.card?.text?.[key]; }
+  /** Keys among `wanted` that the current frame has. */
+  textKeys(wanted: string[]): string[] { return wanted.filter(k => this.hasText(k)); }
 
   textOf(key: string): string { return this.w?.card?.text?.[key]?.text || ''; }
   async setText(key: string, value: string) {

@@ -56,20 +56,29 @@ app.post('/api/library', (req, res) => {
 // Save a rendered card (PNG data URL) into the SCMUI library (front)
 app.post('/api/save', (req, res) => {
   try {
-    const dir = readConfig().libraryPath || libraryCandidates().find(c => c.exists)?.path;
-    if (!dir) return res.status(400).json({ error: 'Aucune Library SCMUI trouvée : choisis le dossier dans l’en-tête.' });
+    const frontDir = readConfig().libraryPath || libraryCandidates().find(c => c.exists)?.path;
+    if (!frontDir) return res.status(400).json({ error: 'Aucune Library SCMUI trouvée : choisis le dossier dans l’en-tête.' });
     const m = /^data:image\/png;base64,(.+)$/.exec(String(req.body?.dataUrl || ''));
     if (!m) return res.status(400).json({ error: 'Image invalide' });
+    // SCM pairs a back with its front by file name: Library/double_sided/<same name as in front>
+    let dir = frontDir;
+    if (req.body?.folder === 'double_sided') {
+      if (path.basename(frontDir).toLowerCase() !== 'front') {
+        return res.status(400).json({ error: 'La Library choisie ne se termine pas par « front » : impossible de placer le verso dans double_sided.' });
+      }
+      dir = path.join(path.dirname(frontDir), 'double_sided');
+    }
     const base = String(req.body?.filename || 'carte').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || 'carte';
     fs.mkdirSync(dir, { recursive: true });
-    let file = path.join(dir, `${base}.png`);
-    if (fs.existsSync(file) && !req.body?.overwrite) {
+    let name = base;
+    if (fs.existsSync(path.join(dir, `${name}.png`)) && !req.body?.overwrite) {
       let i = 2;
       while (fs.existsSync(path.join(dir, `${base} ${i}.png`))) i++;
-      file = path.join(dir, `${base} ${i}.png`);
+      name = `${base} ${i}`;
     }
+    const file = path.join(dir, `${name}.png`);
     fs.writeFileSync(file, Buffer.from(m[1], 'base64'));
-    res.json({ ok: true, path: file });
+    res.json({ ok: true, path: file, name });
   } catch (e: any) {
     res.status(500).json({ error: e?.message || String(e) });
   }

@@ -38,6 +38,9 @@ SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être ch
 
 - **Texte français** : version française de la **même édition** que l'illustration si elle existe, sinon la plus récente.
   Scryfall transcrit le texte tel qu'imprimé (pas d'errata sur les cartes traduites).
+- **Cadre** choisi sur le **texte anglais** puis figé avant de mettre le texte français : l'auto-cadre de Card Conjurer
+  ne comprend que l'anglais (Land, Legendary, Artifact, Vehicle, « Add {G} »…). Sinon, en français : pas de couronne
+  légendaire, terrains et artefacts avec la mauvaise couleur.
 - **Cadre** choisi d'après la version anglaise : borderless → *Borderless*, extended art → *Extended Art*,
   cadres 1993/1997 → *Seventh*, 2003 → *8th*, sinon *Regular*. Les cadres spéciaux (showcase…) que Card Conjurer
   ne sait pas reproduire passent en *Regular*, avec un avertissement.
@@ -46,9 +49,19 @@ SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être ch
 - **Symboles d'extension** récents (absents de Card Conjurer) : icône de Scryfall, colorée selon la rareté.
 - L'illustration passe par le serveur local : pas de blocage du navigateur comme avec « Via URL ».
 
+## Aventures et doubles faces
+
+- **Aventure** : cadre « livre », aventure sur la page de gauche (titre, coût, type, texte), carte sur la page de droite.
+- **Double face modale** (Pathways, sorts // terrains de ZNR) et **transformation** : boutons *Recto* / *Verso*.
+  *Enregistrer le recto* écrit le recto dans `Library/front` puis affiche le verso ; *Enregistrer le verso* l'écrit dans
+  `Library/double_sided` **sous le même nom**, ce qui suffit à SCM pour imprimer le verso au dos du recto.
+  Barre du bas des modales (type et coût ou mana de l'autre face), icônes de transformation (soleil/lune, boussole…),
+  force/endurance du verso sur le recto.
+
 ## Limites connues
 
-- Cartes double face : seule la face avant est reconstruite.
+- Cadres spéciaux des aventures et doubles faces (borderless, extended art, Storybook) : cadre standard à la place.
+- Cartes split, flip, aftermath : seule la première moitié est reconstruite.
 - Planeswalkers, sagas, battles : le texte est importé, mais les cadres et zones spéciales n'ont pas été testés.
 - Card Conjurer est figé sur une version de juin 2024 (le dépôt local de référence) : les cadres plus récents
   du site en ligne n'y sont pas.
