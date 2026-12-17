@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3
+
+- Planeswalkers : illustration prise sur la carte anglaise entière (elle passe derrière tout le cadre) ;
+  même taille de texte pour toutes les capacités, statique comprise, avec marges ; dernière capacité arrêtée
+  avant la loyauté.
+- Battles : illustration remise en paysage (Scryfall la stocke debout) ; le texte s'arrête avant la F/E du verso
+  au lieu de rétrécir.
+- Split : chaque moitié a son propre nom français (les données françaises ne le donnent pas toujours).
+
 ## 1.0.2
 
 - Sagas : marges dans les cases comme sur les cartes imprimées, plus d'interligne resserré automatiquement

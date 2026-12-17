@@ -426,13 +426,22 @@ export class Conjurer {
    *  portrait art had to be zoomed a lot. The whole card image is used instead, its text areas blurred
    *  (they end up under our own translucent boxes). */
   fullCardArt = false;
-  private async borderlessArt(url: string, blur = true): Promise<boolean> {
+  private async borderlessArt(url: string, blur = true, rotate = false): Promise<boolean> {
     const w = this.w, t = w.card.text;
-    const img = new Image();
+    const im = new Image();
     const src = await this.artSource(url);
-    await new Promise<void>((res) => { img.onload = () => res(); img.onerror = () => res(); img.src = src; });
-    if (!img.naturalWidth) return false;
-    const W = img.naturalWidth, H = img.naturalHeight;
+    await new Promise<void>((res) => { im.onload = () => res(); im.onerror = () => res(); im.src = src; });
+    if (!im.naturalWidth) return false;
+    // battles: Scryfall keeps them upright (portrait, picture turned): back to landscape, a quarter clockwise
+    let img: HTMLImageElement | HTMLCanvasElement = im;
+    if (rotate) {
+      const rc = document.createElement('canvas');
+      rc.width = im.naturalHeight; rc.height = im.naturalWidth;
+      const rg = rc.getContext('2d')!;
+      rg.translate(rc.width, 0); rg.rotate(Math.PI / 2); rg.drawImage(im, 0, 0);
+      img = rc;
+    }
+    const W = img.width, H = img.height;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d')!;
@@ -457,6 +466,7 @@ export class Conjurer {
     if (t.title) zones.push([0, Math.min(1, t.title.y + t.title.height + 0.015)]);
     add(t.type, 0.015);
     if (t.rules) zones.push([Math.max(0, t.rules.y - 0.015), 1]);
+    else if (t.ability0 && w.card.version.includes('planeswalker')) zones.push([Math.max(0, Math.min(t.ability0.y, t.type ? t.type.y : 1) - 0.015), 1]);
     }
     // blur a copy padded with stretched edges: at the image border a plain blur turns half transparent
     // and lets the sharp text below show through
@@ -532,7 +542,50 @@ export class Conjurer {
       const sum = weights.reduce((a, b) => a + b, 0);
       used.forEach((i, k) => { this.q(`#planeswalker-height-${i}`).value = Math.round(total * weights[k] / sum); });
     }
-    try { w.planeswalkerEdited(); } catch (_) {}
+    await this.balancePlaneswalker();
+  }
+
+  /** Planeswalker abilities: Card Conjurer shrinks each box on its own (a short +2 huge, a long +1 tiny).
+   *  Printed cards use one size for all: heights are shared again until every box fits at the same size. */
+  private async balancePlaneswalker() {
+    const w = this.w, t = w.card.text;
+    const used = [0, 1, 2, 3].filter(i => String(t['ability' + i]?.text || '').trim());
+    // Card Conjurer stacks the boxes from the first one's y: keep that start fixed (the margins move it)
+    const y0 = t.ability0.y;
+    const apply = async () => {
+      t.ability0.y = y0;
+      try { w.planeswalkerEdited(); } catch (_) {}
+      // margins inside the boxes, like the printed cards
+      for (const i of used) {
+        const a = t['ability' + i];
+        if (a.height > 0.02) Object.assign(a, { y: a.y + 0.003, height: a.height - 0.006, width: a.width - 0.012 });
+      }
+      // the last ability stops before the loyalty badge (bottom right)
+      const last = t['ability' + used[used.length - 1]], loy = t.loyalty;
+      if (last && loy && last.y + last.height > loy.y - 0.02) last.width = Math.min(last.width, loy.x - 0.012 - last.x);
+      await this.redraw(true);
+    };
+    await apply();
+    if (used.length < 2) return;
+    const heights = () => used.map(i => parseInt(this.q(`#planeswalker-height-${i}`).value) || 1);
+    const setHeights = (h: number[]) => used.forEach((i, k) => { this.q(`#planeswalker-height-${i}`).value = Math.round(h[k]); });
+    const total = heights().reduce((a, b) => a + b, 0);
+    // best = the most even sizes (then the biggest smallest size); damped steps (a full step oscillates)
+    const score = (pts: number[]) => Math.min(...pts) - 0.5 * (Math.max(...pts) - Math.min(...pts));
+    let best = { h: heights(), score: score(used.map(i => this.fitPt('ability' + i) || 1)) };
+    for (let round = 0; round < 8; round++) {
+      const pts = used.map(i => this.fitPt('ability' + i) || 1);
+      if (Math.max(...pts) - Math.min(...pts) < 0.3) break;
+      const mean = pts.reduce((a, b) => a + b, 0) / pts.length;
+      const need = heights().map((h, k) => h * (mean / pts[k]));
+      const sum = need.reduce((a, b) => a + b, 0);
+      setHeights(need.map(n => total * n / sum));
+      await apply();
+      const sc = score(used.map(i => this.fitPt('ability' + i) || 1));
+      if (sc > best.score) best = { h: heights(), score: sc };
+    }
+    setHeights(best.h);
+    await apply();
   }
 
   private async buildSaga(fr: ScryCard, en: ScryCard) {
@@ -598,9 +651,22 @@ export class Conjurer {
     if (a !== b) layers.push({ name: 'Bottom Half', src: `${dir}${a}.png`, masks: [{ src: bottomMask, name: 'Bottom Half' }] });
     layers.push({ name: 'Frame', src: `${dir}${b}.png` });
     await this.setFrames(layers);
-    const top = this.importFace(fr, 1);
+    // each half imported as a card of its own (French data does not always name each half)
+    const names = String(fr.printed_name || '').split(/\s*\/\/\s*/);
+    const half = (i: number): ScryCard => {
+      const f = faceOf(fr, i), e = faceOf(en, i);
+      return {
+        ...fr, layout: 'normal', card_faces: undefined, name: e.name,
+        printed_name: f.printed_name || (names.length > 1 ? names[i] : '') || e.name,
+        mana_cost: f.mana_cost ?? e.mana_cost, type_line: e.type_line,
+        printed_type_line: f.printed_type_line || f.type_line || e.type_line,
+        printed_text: f.printed_text || f.oracle_text || '', oracle_text: e.oracle_text,
+        power: undefined, toughness: undefined, flavor_text: f.flavor_text,
+      };
+    };
+    const top = this.importFace(half(1), 0);
     await sleep(300);
-    const bottom = this.importFace(fr, 0);
+    const bottom = this.importFace(half(0), 0);
     await sleep(300);
     this.setTexts({
       title: top.title, mana: top.mana, type: top.type, rules: top.rules,
@@ -803,8 +869,13 @@ export class Conjurer {
     this.fullCardArt = false;
     this.lastArt = null;
     const art = artCropOf(en, face);
-    const full = (layout !== 'adventure' && layout !== 'frontOnly' && frame.pack === 'Borderless') || layout === 'split' ? pngOf(en, face) : undefined;
-    if (full && await this.borderlessArt(full, layout !== 'split')) {
+    // whole English card as art: borderless, split (two arts), planeswalkers (the art goes behind the whole
+    // frame, Scryfall's art crop only has the visible window), battles (stored upright by Scryfall)
+    const kindArt = specialKind(en, face);
+    const wholeCard = (layout !== 'adventure' && layout !== 'frontOnly' && frame.pack === 'Borderless')
+      || layout === 'split' || kindArt === 'planeswalker' || kindArt === 'battle';
+    const full = wholeCard ? pngOf(en, face) : undefined;
+    if (full && await this.borderlessArt(full, layout !== 'split', kindArt === 'battle')) {
       notes.push(layout === 'split' ? 'Illustrations prises sur la carte anglaise entière'
         : 'Illustration prise sur la carte anglaise entière (zones de texte floutées sous les cases)');
     } else if (art) {
@@ -952,8 +1023,15 @@ export class Conjurer {
       if (!r || r.rotation) continue;
       if (r.__origHeight === undefined) r.__origHeight = r.height;
       r.height = r.__origHeight;
+      if (r.__origW === undefined) r.__origW = r.width;
+      r.width = r.__origW;
       for (const o of obstacles) {
         const ox = o.x ?? 0, ow = o.width ?? 1;
+        if (o === card.text.reminder && card.version === 'battle') {
+          // printed battles: the text runs beside the back's P/T, it is not pushed up
+          r.width = Math.min(r.width, ox + ow - 0.075 - r.x);
+          continue;
+        }
         const overlapX = r.x < ox + ow && ox < r.x + r.width;
         const top = o.y - 0.004;
         if (overlapX && top > r.y + 0.05 && r.y + r.height > top) {
