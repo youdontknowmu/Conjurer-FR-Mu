@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4
+
+- Planeswalkers à quatre capacités (statique + trois de loyauté) : cadre « Tall » comme les cartes imprimées
+  (case de texte plus haute) ; plus de ligne de type en double avec l'illustration de la carte entière.
+- Noms français repris d'une autre impression française quand celle utilisée a gardé les noms anglais
+  (ex. Usure // Déchiqueture).
+
 ## 1.0.3
 
 - Planeswalkers : illustration prise sur la carte anglaise entière (elle passe derrière tout le cadre) ;

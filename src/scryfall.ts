@@ -50,12 +50,33 @@ export async function englishPrints(oracleId: string): Promise<ScryCard[]> {
 }
 
 /** French printing: same set and number if it exists, else the newest French printing. */
+/** French name of a card as printed ("A // B" for split cards), or '' when the print has none. */
+const frName = (c: ScryCard): string =>
+  c?.printed_name || (c?.card_faces || []).map((f: ScryCard) => f.printed_name).filter(Boolean).join(' // ') || '';
+
 export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sameSet: boolean }> {
   const same = await get(`/cards/${encodeURIComponent(en.set)}/${encodeURIComponent(en.collector_number)}/fr`);
-  if (same && (same.printed_name || same.card_faces?.[0]?.printed_name)) return { fr: same, sameSet: true };
-  const all = await searchAll(`oracleid:${en.oracle_id} lang:fr`, '&unique=prints&order=released&dir=desc&include_multilingual=true', 1);
-  const fr = all.find(c => c.printed_text || c.card_faces?.[0]?.printed_text) || all[0] || null;
-  return { fr, sameSet: false };
+  let all: ScryCard[] | null = null;
+  const prints = async () => all ??= await searchAll(`oracleid:${en.oracle_id} lang:fr`, '&unique=prints&order=released&dir=desc&include_multilingual=true', 1);
+  let fr: ScryCard | null = null, sameSet = false;
+  if (same && (same.printed_name || same.card_faces?.[0]?.printed_name || same.printed_text || same.card_faces?.[0]?.printed_text)) { fr = same; sameSet = true; }
+  else {
+    const list = await prints();
+    fr = list.find(c => c.printed_text || c.card_faces?.[0]?.printed_text) || list[0] || null;
+  }
+  // some French prints keep the English name (or none per half): names taken from another French print
+  const english = (n: string) => !n || n.toLowerCase().replace(/\s+/g, ' ') === String(en.name || '').toLowerCase().replace(/\s+/g, ' ');
+  if (fr && english(frName(fr))) {
+    const named = (await prints()).find(c => !english(frName(c)));
+    if (named) {
+      fr = {
+        ...fr,
+        printed_name: named.printed_name || frName(named),
+        card_faces: fr.card_faces?.map((f: ScryCard, i: number) => ({ ...f, printed_name: named.card_faces?.[i]?.printed_name || frName(named).split(/\s*\/\/\s*/)[i] || f.printed_name })),
+      };
+    }
+  }
+  return { fr, sameSet };
 }
 
 /** Default English printing: the decklist's set/number, else the newest regular-looking printing. */

@@ -466,7 +466,7 @@ export class Conjurer {
     if (t.title) zones.push([0, Math.min(1, t.title.y + t.title.height + 0.015)]);
     add(t.type, 0.015);
     if (t.rules) zones.push([Math.max(0, t.rules.y - 0.015), 1]);
-    else if (t.ability0 && w.card.version.includes('planeswalker')) zones.push([Math.max(0, Math.min(t.ability0.y, t.type ? t.type.y : 1) - 0.015), 1]);
+    else if (t.ability0 && w.card.version.includes('planeswalker')) zones.push([Math.max(0, Math.min(t.ability0.y, t.type ? t.type.y : 1) - 0.03), 1]);
     }
     // blur a copy padded with stretched edges: at the image border a plain blur turns half transparent
     // and lets the sharp text below show through
@@ -526,15 +526,18 @@ export class Conjurer {
 
   private async buildPlaneswalker(fr: ScryCard, en: ScryCard) {
     const w = this.w;
-    await this.usePack('PlaneswalkerRegular', () => !!this.q('#planeswalker-cost-0') && typeof w.planeswalkerEdited === 'function');
+    // four abilities (a static one + three loyalty abilities): printed with the taller text box
+    const lines = String(frontFace(en).oracle_text || '').split('\n').filter(l => l.trim()).length;
+    const tall = lines >= 4;
+    await this.usePack(tall ? 'PlaneswalkerTall' : 'PlaneswalkerRegular', () => !!this.q('#planeswalker-cost-0') && typeof w.planeswalkerEdited === 'function' && w.card.version === (tall ? 'planeswalkerTall' : 'planeswalkerRegular'));
     const L = this.letterOf(frontFace(en));
-    await this.setFrames([{ name: `${LETTER_NAME[L]} Frame`, src: `/img/frames/planeswalker/regular/planeswalkerFrame${L}.png` }]);
+    await this.setFrames([{ name: `${LETTER_NAME[L]} Frame`, src: tall ? `/img/frames/planeswalker/tall/planeswalkerTall${L}.png` : `/img/frames/planeswalker/regular/planeswalkerFrame${L}.png` }]);
     this.importFace(planeswalkerFr(fr), 0);
     await sleep(500);
     // Card Conjurer gives every ability the same height: shared by text length instead
     const t = w.card.text, used = [0, 1, 2, 3].filter(i => String(t['ability' + i]?.text || '').trim());
     if (used.length > 1) {
-      const total = Math.round(0.2915 * w.card.height);
+      const total = Math.round((tall ? 0.3572 : 0.2915) * w.card.height);
       // half equal shares, half by text length: long abilities get more room, short ones keep a readable box
       const lens = used.map(i => String(t['ability' + i].text).length);
       const avg = lens.reduce((a, b) => a + b, 0) / lens.length;
@@ -657,7 +660,8 @@ export class Conjurer {
       const f = faceOf(fr, i), e = faceOf(en, i);
       return {
         ...fr, layout: 'normal', card_faces: undefined, name: e.name,
-        printed_name: f.printed_name || (names.length > 1 ? names[i] : '') || e.name,
+        printed_name: [f.printed_name, names.length > 1 ? names[i] : '']
+          .find(n => n && !n.includes('//') && n.toLowerCase() !== String(e.name).toLowerCase()) || e.name,
         mana_cost: f.mana_cost ?? e.mana_cost, type_line: e.type_line,
         printed_type_line: f.printed_type_line || f.type_line || e.type_line,
         printed_text: f.printed_text || f.oracle_text || '', oracle_text: e.oracle_text,
