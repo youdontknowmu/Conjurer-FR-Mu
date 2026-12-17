@@ -85,6 +85,16 @@ installés ; en développement, `npm run fetch-upscayl` le télécharge dans `./
 - **Cartes bicolores** : la case de texte est teintée des deux couleurs, la seconde en fondu (Card Conjurer n'y met
   qu'un noir translucide).
 
+## Planeswalkers, sagas, battles, split
+
+- **Planeswalker** : capacités et coûts de loyauté (le « +2 : » français est remis au format de Card Conjurer),
+  hauteur des cases répartie selon la longueur des textes.
+- **Saga** : rappel en tête, chapitres « I — », « II, III — » dans leurs cases avec leurs pastilles.
+- **Battle** (recto des cartes « Invasion ») : cadre battle avec la défense et la F/E du verso ; dessinée en
+  paysage, l'image est **tournée en portrait** pour SCM (tourner la carte vers la droite pour la lire).
+- **Split / fusion** : les deux moitiés dans le même cadre, chacune à sa couleur ; illustrations prises sur la
+  carte anglaise entière.
+
 ## Aventures et doubles faces
 
 - **Aventure** : cadre « livre », aventure sur la page de gauche (titre, coût, type, texte), carte sur la page de droite.
@@ -118,8 +128,8 @@ tests) laisse *+* agrandir la case vers le bas : à vérifier à l'œil, le text
 ## Limites connues
 
 - Cadres spéciaux des aventures (borderless, Storybook) et doubles faces extended art : cadre standard à la place.
-- Cartes split, flip, aftermath : seule la première moitié est reconstruite.
-- Planeswalkers, sagas, battles : le texte est importé, mais les cadres et zones spéciales n'ont pas été testés.
+- Cartes flip et aftermath : seule la première moitié est reconstruite.
+- Planeswalkers, sagas, battles et split : cadre standard seulement (pas de borderless, showcase…).
 - Card Conjurer est figé sur une version de juin 2024 (le dépôt local de référence) : les cadres plus récents
   du site en ligne n'y sont pas.
 

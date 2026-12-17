@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Planeswalkers, sagas, battles (tournées en portrait pour SCM) et cartes split / fusion.
+- Borderless : coins de l'image d'origine ignorés (blancs après l'IA), flou sans texte net qui transparaît aux bords.
+
 ## 1.0.0
 
 Première version utilisée en production.

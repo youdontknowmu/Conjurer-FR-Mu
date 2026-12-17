@@ -29,6 +29,7 @@ interface Item {
 const TEXT_LABELS: Record<string, string> = {
   title: 'Titre', type: 'Type', rules: 'Texte', pt: 'F/E',
   title2: 'Titre aventure', type2: 'Type aventure', rules2: 'Texte (page droite)',
+  ability0: 'Capacité 1', ability1: 'Capacité 2', ability2: 'Capacité 3', ability3: 'Capacité 4', defense: 'Défense', loyalty: 'Loyauté',
   flipsideType: 'Barre verso : type', flipSideReminder: 'Barre verso : texte', reminder: 'F/E du verso',
 };
 
@@ -430,13 +431,13 @@ export default function App() {
               {/* Quick tools */}
               <div className="space-y-4 text-xs">
                 <ToolGroup title="Taille du texte" icon={<Type size={13} />}>
-                  {(cj.current?.textKeys(['title', 'type', 'rules', 'title2', 'rules2', 'pt']) || ['title', 'type', 'rules', 'pt']).map(k => [k, cj.current?.hasText('rules2') && k === 'rules' ? 'Texte aventure' : TEXT_LABELS[k]] as const).map(([k, label]) => (
+                  {(cj.current?.textKeys(['title', 'type', 'rules', 'title2', 'rules2', 'ability0', 'ability1', 'ability2', 'ability3', 'pt', 'loyalty', 'defense']).filter(k => !k.startsWith('ability') || String(cj.current?.textOf(k) || '').trim()) || ['title', 'type', 'rules', 'pt']).map(k => [k, cj.current?.w?.card?.version === 'adventure' ? (k === 'rules' ? 'Texte aventure' : k === 'rules2' ? 'Texte (page droite)' : TEXT_LABELS[k]) : k === 'rules2' ? 'Texte (bas)' : k === 'rules' && cj.current?.hasText('rules2') ? 'Texte (haut)' : k === 'title2' ? 'Titre (bas)' : TEXT_LABELS[k]] as const).map(([k, label]) => (
                     <div key={k} className="space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="text-white/60">{label}</span>
                         <div className="flex items-center gap-1">
                           <IconBtn onClick={() => tool(() => cj.current!.adjustFont(k, -1))} title="½ pt plus petit"><Minus size={12} /></IconBtn>
-                          <span className={cn('w-12 text-center font-mono', (k === 'rules' || k === 'rules2') && (cj.current?.fitPt(k) || 99) < MIN_TEXT_PT ? 'text-amber-300' : 'text-white/50')}>
+                          <span className={cn('w-12 text-center font-mono', (k === 'rules' || k === 'rules2' || k.startsWith('ability')) && (cj.current?.fitPt(k) || 99) < MIN_TEXT_PT ? 'text-amber-300' : 'text-white/50')}>
                             {cj.current?.fitPt(k) ? cj.current.fitPt(k).toFixed(1).replace('.', ',') : '–'}
                           </span>
                           <IconBtn title="½ pt plus grand" onClick={() => tool(async () => {
@@ -450,7 +451,7 @@ export default function App() {
                           })}><Plus size={12} /></IconBtn>
                         </div>
                       </div>
-                      {(k === 'rules' || k === 'rules2') && (
+                      {(k === 'rules' || k === 'rules2' || k.startsWith('ability')) && (
                         <div className="flex items-center justify-between pl-3">
                           <span className="text-white/35 text-[11px]">interligne</span>
                           <div className="flex items-center gap-1">
@@ -588,7 +589,7 @@ function Pad({ onMove }: { onMove: (dx: number, dy: number) => void }) {
 function TextEditor({ cj, onDone }: { cj: { current: Conjurer | null }; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
-  const keys = cj.current?.textKeys(['title', 'type', 'rules', 'title2', 'type2', 'rules2', 'flipsideType', 'flipSideReminder']) || ['title', 'type', 'rules'];
+  const keys = cj.current?.textKeys(['title', 'type', 'rules', 'title2', 'type2', 'rules2', 'ability0', 'ability1', 'ability2', 'ability3', 'flipsideType', 'flipSideReminder', 'reminder']) || ['title', 'type', 'rules'];
   useEffect(() => {
     if (open && cj.current) setVals(Object.fromEntries(keys.map(k => [k, cj.current!.textOf(k)])));
   }, [open]);

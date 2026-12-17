@@ -14,13 +14,14 @@ export const smallOf = (c: ScryCard): string | undefined => c?.image_uris?.small
 export const normalOf = (c: ScryCard): string | undefined => c?.image_uris?.normal || c?.card_faces?.[0]?.image_uris?.normal;
 
 /** How the card is rebuilt. */
-export type Layout = 'normal' | 'adventure' | 'modal' | 'transform' | 'frontOnly';
+export type Layout = 'normal' | 'adventure' | 'modal' | 'transform' | 'split' | 'frontOnly';
 export function layoutOf(c: ScryCard): Layout {
   switch (c?.layout) {
     case 'adventure': return 'adventure';
     case 'modal_dfc': return 'modal';
     case 'transform': return 'transform';
-    case 'split': case 'flip': case 'reversible_card': case 'double_faced_token': return 'frontOnly';
+    case 'split': return 'split';
+    case 'flip': case 'reversible_card': case 'double_faced_token': return 'frontOnly';
     default: return 'normal';
   }
 }
@@ -48,10 +49,34 @@ const specialOf = (c: ScryCard) =>
   (c.frame_effects || []).find((e: string) => ['showcase', 'inverted', 'shatteredglass', 'textless'].includes(e))
   || (c.promo_types || []).find((p: string) => ['boosterfun', 'poster'].includes(p));
 
+/** Card types with their own Card Conjurer frame (and text layout). */
+export type Special = 'planeswalker' | 'saga' | 'battle' | 'split' | 'fuse' | null;
+export function specialKind(c: ScryCard, face = 0): Special {
+  const layout = layoutOf(c);
+  if (layout === 'split') return (c.keywords || []).includes('Fuse') ? 'fuse' : 'split';
+  const t = String(faceOf(c, face).type_line || '');
+  if (/\bBattle\b/.test(t)) return 'battle';
+  if (layout !== 'normal') return null;
+  if (/\bPlaneswalker\b/.test(t)) return 'planeswalker';
+  if (/\bSaga\b/.test(t)) return 'saga';
+  return null;
+}
+const SPECIAL_FRAME: Record<string, FrameChoice> = {
+  planeswalker: { pack: 'PlaneswalkerRegular', label: 'Planeswalker' },
+  saga: { pack: 'SagaRegular', label: 'Saga' },
+  split: { pack: 'Split', label: 'Split' },
+  fuse: { pack: 'Fuse', label: 'Split (fusion)' },
+};
+
 /** Card Conjurer auto-frame pack matching a Scryfall print. */
 export function frameFor(c: ScryCard): FrameChoice {
   const effects: string[] = c.frame_effects || [];
   const layout = layoutOf(c);
+  const kind = specialKind(c);
+  if (kind && SPECIAL_FRAME[kind]) {
+    const odd = c.border_color === 'borderless' ? 'borderless' : effects.includes('extendedart') ? 'extended art' : specialOf(c);
+    return { ...SPECIAL_FRAME[kind], warning: odd ? `Cadre ${odd} non reproduit pour ce type de carte : cadre standard utilisé` : undefined };
+  }
   if ((layout === 'modal' || layout === 'transform') && c.border_color === 'borderless') {
     return { pack: 'Borderless', label: layout === 'modal' ? 'Borderless double face modale' : 'Borderless transformation' };
   }
@@ -116,7 +141,7 @@ export const MIN_TEXT_PT = 6.5;
 const COMFORT_PT = 7;
 /** Size step of the +/- buttons: half a point. */
 const FONT_STEP_PX = Math.round(PX_PER_PT / 2);
-const SIZE_LABELS: Record<string, string> = { rules: 'Texte', rules2: 'Texte (droite)' };
+const SIZE_LABELS: Record<string, string> = { rules: 'Texte', rules2: 'Texte (droite)', ability0: 'Capacité 1', ability1: 'Capacité 2', ability2: 'Capacité 3', ability3: 'Capacité 4' };
 const REMINDER = / ?\{i\}\([^)]*\)\{\/i\}/g;
 
 const PT_BOUNDS = { x: 0.7573, y: 0.8848, width: 0.188, height: 0.0733 };
@@ -172,6 +197,36 @@ function cleanModalFr(en: ScryCard, fr: ScryCard, face: number): ScryCard {
   }
   return copy;
 }
+
+/** Planeswalker text for Card Conjurer, which splits each line at its first ": " (cost: ability).
+ *  French writes "+2 : …" and also uses " : " inside static abilities: costs are normalised to "+2: ",
+ *  other colons get a non-breaking space so they are not taken for a cost. */
+function planeswalkerFr(fr: ScryCard): ScryCard {
+  const copy = JSON.parse(JSON.stringify(fr));
+  const fix = (txt: string) => String(txt || '').split('\n').map(line => {
+    const m = /^\s*([+\u2212\-\u2013]?\s*(?:\d+|X))\s*:\s*(.*)$/.exec(line);
+    if (m) return `${m[1].replace(/\s/g, '').replace(/^[\-\u2013]/, '\u2212')}: ${m[2]}`;
+    return line.replace(/: /g, ':\u00a0');
+  }).join('\n');
+  if (copy.printed_text) copy.printed_text = fix(copy.printed_text);
+  return copy;
+}
+
+/** Saga text: reminder line, then chapters ("I — …", "II, III — …"). */
+function sagaParts(text: string) {
+  const out = { reminder: '', chapters: [] as { count: number; text: string }[] };
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /^((?:[IVX]+)(?:\s*,\s*[IVX]+)*)\s*[\u2014\u2013-]\s*(.*)$/.exec(line);
+    if (m) out.chapters.push({ count: m[1].split(',').length, text: m[2] });
+    else if (!out.chapters.length && line.startsWith('(')) out.reminder = line;
+    else if (out.chapters.length) out.chapters[out.chapters.length - 1].text += '\n' + line;
+    else out.reminder = out.reminder ? out.reminder + '\n' + line : line;
+  }
+  return out;
+}
+const italicReminders = (t: string) => t.replace(/\([^)]*\)/g, m => `{i}${m}{/i}`);
 
 // ---------------------------------------------------------------- Card Conjurer handle
 
@@ -358,7 +413,7 @@ export class Conjurer {
    *  portrait art had to be zoomed a lot. The whole card image is used instead, its text areas blurred
    *  (they end up under our own translucent boxes). */
   fullCardArt = false;
-  private async borderlessArt(url: string): Promise<boolean> {
+  private async borderlessArt(url: string, blur = true): Promise<boolean> {
     const w = this.w, t = w.card.text;
     const img = new Image();
     const src = await this.artSource(url);
@@ -383,11 +438,13 @@ export class Conjurer {
     g.drawImage(img, 0, 0, W, H);
     g.restore();
     const zones: [number, number][] = [];
+    if (blur) {
     const add = (o: any, pad = 0.012) => { if (o) zones.push([Math.max(0, o.y - pad), Math.min(1, o.y + o.height + pad)]); };
     // title: from the very top (the corners are filled from a shifted copy that can bring the title up there)
     if (t.title) zones.push([0, Math.min(1, t.title.y + t.title.height + 0.015)]);
     add(t.type, 0.015);
     if (t.rules) zones.push([Math.max(0, t.rules.y - 0.015), 1]);
+    }
     // blur a copy padded with stretched edges: at the image border a plain blur turns half transparent
     // and lets the sharp text below show through
     const B = Math.round(W / 45), P = B * 3;
@@ -425,6 +482,108 @@ export class Conjurer {
     this.q('#art-y').value = 0;
     this.q('#art-zoom').value = (w.cardCanvas.width / w.art.width * 100).toFixed(2);
     w.artEdited();
+  }
+
+  /** Load a frame pack and wait for what it sets up (its version script adds inputs). */
+  private async usePack(pack: string, ready: () => boolean) {
+    this.q('#autoFrame').value = 'false';
+    await this.loadPack(pack);
+    const t0 = Date.now();
+    while (!ready() && Date.now() - t0 < 10000) await sleep(100);
+    await sleep(200);
+    // Card Conjurer carries texts over from one frame to the next: start empty
+    for (const t of Object.values<any>(this.w.card.text)) if (t && typeof t === 'object') t.text = '';
+  }
+  /** Frame colour letter among W U B R G M A (+ L for packs that have a land frame). */
+  private letterOf(f: ScryCard, withLand = false) {
+    const { p } = this.props(f);
+    const L = packLetter(p.frame);
+    return L === 'L' && !withLand ? 'A' : L;
+  }
+
+  private async buildPlaneswalker(fr: ScryCard, en: ScryCard) {
+    const w = this.w;
+    await this.usePack('PlaneswalkerRegular', () => !!this.q('#planeswalker-cost-0') && typeof w.planeswalkerEdited === 'function');
+    const L = this.letterOf(frontFace(en));
+    await this.setFrames([{ name: `${LETTER_NAME[L]} Frame`, src: `/img/frames/planeswalker/regular/planeswalkerFrame${L}.png` }]);
+    this.importFace(planeswalkerFr(fr), 0);
+    await sleep(500);
+    // Card Conjurer gives every ability the same height: shared by text length instead
+    const t = w.card.text, used = [0, 1, 2, 3].filter(i => String(t['ability' + i]?.text || '').trim());
+    if (used.length > 1) {
+      const total = Math.round(0.2915 * w.card.height);
+      // half equal shares, half by text length: long abilities get more room, short ones keep a readable box
+      const lens = used.map(i => String(t['ability' + i].text).length);
+      const avg = lens.reduce((a, b) => a + b, 0) / lens.length;
+      const weights = lens.map(l => avg + l);
+      const sum = weights.reduce((a, b) => a + b, 0);
+      used.forEach((i, k) => { this.q(`#planeswalker-height-${i}`).value = Math.round(total * weights[k] / sum); });
+    }
+    try { w.planeswalkerEdited(); } catch (_) {}
+  }
+
+  private async buildSaga(fr: ScryCard, en: ScryCard) {
+    const w = this.w;
+    await this.usePack('SagaRegular', () => !!this.q('#saga-chapters-0') && typeof w.sagaEdited === 'function');
+    const L = this.letterOf(frontFace(en), true);
+    const src = L === 'L' ? '/img/frames/saga/regular/l.png' : `/img/frames/saga/regular/sagaFrame${L}.png`;
+    await this.setFrames([{ name: `${LETTER_NAME[L]} Frame`, src }]);
+    this.importFace(fr, 0);
+    await sleep(400);
+    const parts = sagaParts(frontFace(fr).printed_text || fr.printed_text || '');
+    const t = w.card.text;
+    if (parts.chapters.length) {
+      const ch = parts.chapters.slice(0, 4);
+      if (parts.chapters.length > 4) ch[3].text += '\n' + parts.chapters.slice(4).map(c => c.text).join('\n');
+      // the chapter boxes share the space of Card Conjurer's three boxes, by text length
+      const total = 0.5358, weights = ch.map(c => Math.max(60, c.text.length));
+      const sum = weights.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < 4; i++) {
+        const c = ch[i];
+        if (t['ability' + i]) t['ability' + i].text = c ? italicReminders(c.text) : '';
+        this.q(`#saga-chapters-${i}`).value = c ? c.count : 0;
+        this.q(`#saga-height-${i}`).value = c ? Math.round(total * weights[i] / sum * w.card.height) : 0;
+      }
+    }
+    if (t.reminder) t.reminder.text = parts.reminder ? `{i}${parts.reminder.replace(/^\{i\}/, '')}` : '';
+    try { w.sagaEdited(); } catch (_) {}
+  }
+
+  /** Battle (front of a transform card): Card Conjurer's landscape battle frame. */
+  private async buildBattle(fr: ScryCard, en: ScryCard) {
+    const w = this.w;
+    await this.usePack('Battle', () => w.card.version === 'battle');
+    const me = faceOf(en, 0), other = faceOf(en, 1);
+    const { p } = this.props(me);
+    const l = (p.frame === 'C' ? 'c' : packLetter(p.frame).toLowerCase());
+    await this.setFrames([{ name: 'Battle Frame', src: `/img/frames/m15/battle/${l}.png` }]);
+    this.importFace(fr, 0);
+    await sleep(400);
+    this.setTexts({
+      defense: String(me.defense || en.defense || faceOf(fr, 0).defense || ''),
+      reminder: other.power !== undefined ? `${other.power}/${other.toughness}` : '',
+    });
+  }
+
+  /** Split and fuse cards: both halves in one frame (the second face on the top half). */
+  private async buildSplit(fr: ScryCard, en: ScryCard, fuse: boolean) {
+    const w = this.w;
+    await this.usePack(fuse ? 'Fuse' : 'Split', () => w.card.version === (fuse ? 'fuse' : 'split'));
+    const dir = fuse ? '/img/frames/m15/split/fuse/' : '/img/frames/m15/split/';
+    const bottomMask = fuse ? '/img/frames/m15/split/fuse/bottom.png' : '/img/frames/m15/split/bottom.svg';
+    const a = this.letterOf(faceOf(en, 0), true).toLowerCase(), b = this.letterOf(faceOf(en, 1), true).toLowerCase();
+    const layers: any[] = [];
+    if (a !== b) layers.push({ name: 'Bottom Half', src: `${dir}${a}.png`, masks: [{ src: bottomMask, name: 'Bottom Half' }] });
+    layers.push({ name: 'Frame', src: `${dir}${b}.png` });
+    await this.setFrames(layers);
+    const top = this.importFace(fr, 1);
+    await sleep(300);
+    const bottom = this.importFace(fr, 0);
+    await sleep(300);
+    this.setTexts({
+      title: top.title, mana: top.mana, type: top.type, rules: top.rules,
+      title2: bottom.title, mana2: bottom.mana, type2: bottom.type, rules2: bottom.rules, pt: '',
+    });
   }
 
   /** Adventure: the adventure on the left page, the card's own text on the right page. */
@@ -557,6 +716,7 @@ export class Conjurer {
 
   /** Transforming double-faced cards: front or back frame, transform icon, back P/T on the front. */
   private async buildTransform(en: ScryCard, fr: ScryCard, face: number) {
+    if (face === 0 && specialKind(en, 0) === 'battle') return this.buildBattle(fr, en);
     this.q('#autoFrame').value = 'false';
     await this.loadPack(face === 0 ? 'M15TransformFront' : 'M15TransformBack');
     const me = faceOf(en, face), other = faceOf(en, 1 - face);
@@ -601,7 +761,11 @@ export class Conjurer {
 
     // 1-2. frame, text boxes and French text
     this.q('#import-language').value = 'fr';
-    if (layout === 'adventure') await this.buildAdventure(en, fr);
+    const kind = specialKind(en, face);
+    if (kind === 'planeswalker') await this.buildPlaneswalker(fr, en);
+    else if (kind === 'saga') await this.buildSaga(fr, en);
+    else if (kind === 'split' || kind === 'fuse') await this.buildSplit(fr, en, kind === 'fuse');
+    else if (layout === 'adventure') await this.buildAdventure(en, fr);
     else if ((layout === 'modal' || layout === 'transform') && en.border_color === 'borderless') await this.buildDfcBorderless(en, fr, face, layout);
     else if (layout === 'modal') await this.buildModal(en, fr, face);
     else if (layout === 'transform') await this.buildTransform(en, fr, face);
@@ -617,9 +781,10 @@ export class Conjurer {
     this.fullCardArt = false;
     this.lastArt = null;
     const art = artCropOf(en, face);
-    const full = layout !== 'adventure' && layout !== 'frontOnly' && frame.pack === 'Borderless' ? pngOf(en, face) : undefined;
-    if (full && await this.borderlessArt(full)) {
-      notes.push('Illustration prise sur la carte anglaise entière (zones de texte floutées sous les cases)');
+    const full = (layout !== 'adventure' && layout !== 'frontOnly' && frame.pack === 'Borderless') || layout === 'split' ? pngOf(en, face) : undefined;
+    if (full && await this.borderlessArt(full, layout !== 'split')) {
+      notes.push(layout === 'split' ? 'Illustrations prises sur la carte anglaise entière'
+        : 'Illustration prise sur la carte anglaise entière (zones de texte floutées sous les cases)');
     } else if (art) {
       const src = await this.artSource(art);
       await new Promise<void>((resolve) => {
@@ -712,7 +877,7 @@ export class Conjurer {
     const t = this.w?.card?.text || {};
     return Object.keys(SIZE_LABELS)
       .filter(k => t[k] && String(t[k].text || '').trim() && t[k].__fitPx)
-      .map(k => ({ key: k, label: this.hasText('rules2') && k === 'rules' ? 'Texte aventure' : SIZE_LABELS[k], pt: t[k].__fitPx / PX_PER_PT }));
+      .map(k => ({ key: k, label: this.w.card.version === 'adventure' && k === 'rules' ? 'Texte aventure' : this.w.card.version === 'adventure' && k === 'rules2' ? 'Texte (page droite)' : k === 'rules2' ? 'Texte (bas)' : k === 'rules' && this.hasText('rules2') ? 'Texte (haut)' : SIZE_LABELS[k], pt: t[k].__fitPx / PX_PER_PT }));
   }
 
   /** Replace only the art (another English print), keep everything else. */
@@ -761,7 +926,7 @@ export class Conjurer {
       .map(k => card.text[k]).filter((o: any) => o && o.text && String(o.text).trim());
     for (const key of ['rules', 'rules2']) {
       const r = card.text[key];
-      if (!r) continue;
+      if (!r || r.rotation) continue;
       if (r.__origHeight === undefined) r.__origHeight = r.height;
       r.height = r.__origHeight;
       for (const o of obstacles) {
@@ -777,7 +942,7 @@ export class Conjurer {
     // titles stop before their mana cost (long French names: Card Conjurer then shrinks them)
     for (const [tk, mk] of [['title', 'mana'], ['title2', 'mana2']]) {
       const ti = card.text[tk], ma = card.text[mk];
-      if (!ti) continue;
+      if (!ti || ti.rotation || card.landscape) continue;
       if (ti.__origWidth === undefined) ti.__origWidth = ti.width;
       ti.width = ti.__origWidth;
       const n = (String(ma?.text || '').match(/\{[^}]+\}/g) || []).length;
@@ -886,7 +1051,17 @@ export class Conjurer {
   /** Rendered card as PNG data URL (2010 x 2814 for M15 frames). */
   async snapshot(): Promise<string> {
     await sleep(100);
-    return this.w.cardCanvas.toDataURL('image/png');
+    const c = this.w.cardCanvas as HTMLCanvasElement;
+    if (!this.w.card.landscape) return c.toDataURL('image/png');
+    // battles are drawn in landscape: turned a quarter anticlockwise, like Card Conjurer's preview,
+    // so the image has the portrait size of every other card (turn the card clockwise to read it)
+    const o = document.createElement('canvas');
+    o.width = c.height; o.height = c.width;
+    const g = o.getContext('2d')!;
+    g.translate(0, o.height);
+    g.rotate(-Math.PI / 2);
+    g.drawImage(c, 0, 0);
+    return o.toDataURL('image/png');
   }
 
   hasText(key: string): boolean { return !!this.w?.card?.text?.[key]; }
