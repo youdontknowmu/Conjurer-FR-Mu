@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2
+
+- Sagas : marges dans les cases comme sur les cartes imprimées, plus d'interligne resserré automatiquement
+  (réservé au texte de règles).
+- Symboles en fin de ligne : ils passent à la ligne avec le mot qui les précède et leur ponctuation
+  (correctif du retour à la ligne de Card Conjurer, appliqué au chargement).
+- Typographie française : guillemets, deux-points, points-virgules, ! et ? liés au mot voisin
+  (plus de « » » ou de « : » seuls en début de ligne).
+
 ## 1.0.1
 
 - Planeswalkers, sagas, battles (tournées en portrait pour SCM) et cartes split / fusion.

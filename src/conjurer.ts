@@ -226,6 +226,19 @@ function sagaParts(text: string) {
   }
   return out;
 }
+/** French typography: no line may start with » : ; ! ? or end with « (non-breaking spaces, which Card Conjurer
+ *  does not break at). */
+export const frTypo = (t: string) => String(t || '')
+  .replace(/\u00ab\s+/g, '\u00ab\u00a0').replace(/\s+\u00bb/g, '\u00a0\u00bb')
+  .replace(/ ([:;!?])(?=\s|$)/g, '\u00a0$1');
+const frTypoCard = (c: ScryCard): ScryCard => {
+  const copy = JSON.parse(JSON.stringify(c));
+  for (const f of [copy, ...(copy.card_faces || [])]) {
+    if (f.printed_text) f.printed_text = frTypo(f.printed_text);
+    if (f.flavor_text) f.flavor_text = frTypo(f.flavor_text);
+  }
+  return copy;
+};
 const italicReminders = (t: string) => t.replace(/\([^)]*\)/g, m => `{i}${m}{/i}`);
 
 // ---------------------------------------------------------------- Card Conjurer handle
@@ -290,7 +303,7 @@ export class Conjurer {
     w.artFromScryfall = () => {};
     try {
       const list: any[] = [];
-      w.processScryfallCard(JSON.parse(JSON.stringify(c)), list);
+      w.processScryfallCard(c?.lang === 'fr' ? frTypoCard(c) : JSON.parse(JSON.stringify(c)), list);
       w.importCard(list);
       if (index > 0 && list[index]) {
         this.q('#import-index').value = String(index);
@@ -530,7 +543,7 @@ export class Conjurer {
     await this.setFrames([{ name: `${LETTER_NAME[L]} Frame`, src }]);
     this.importFace(fr, 0);
     await sleep(400);
-    const parts = sagaParts(frontFace(fr).printed_text || fr.printed_text || '');
+    const parts = sagaParts(frTypo(frontFace(fr).printed_text || fr.printed_text || ''));
     const t = w.card.text;
     if (parts.chapters.length) {
       const ch = parts.chapters.slice(0, 4);
@@ -547,6 +560,15 @@ export class Conjurer {
     }
     if (t.reminder) t.reminder.text = parts.reminder ? `{i}${parts.reminder.replace(/^\{i\}/, '')}` : '';
     try { w.sagaEdited(); } catch (_) {}
+    // like the printed sagas: margins inside the boxes (Card Conjurer writes edge to edge, against the dividers)
+    const padX = 0.014, padY = 0.008;
+    for (let i = 0; i < 4; i++) {
+      const a = t['ability' + i];
+      if (!a || !String(a.text).trim() || a.height <= 2 * padY) continue;
+      Object.assign(a, { x: a.x + padX, width: a.width - 2 * padX, y: a.y + padY, height: a.height - 2 * padY });
+      a.__origHeight = a.height;
+    }
+    if (t.reminder) Object.assign(t.reminder, { x: t.reminder.x + padX, width: t.reminder.width - 2 * padX });
   }
 
   /** Battle (front of a transform card): Card Conjurer's landscape battle frame. */
@@ -852,7 +874,8 @@ export class Conjurer {
     const w = this.w;
     let changed = false;
     for (const z of this.textSizes()) {
-      if (z.pt >= COMFORT_PT) continue;
+      // rules boxes only: tighter lines in saga chapters / planeswalker abilities look cramped
+      if (z.pt >= COMFORT_PT || !z.key.startsWith('rules')) continue;
       const box = w.card.text[z.key];
       const start = this.lineSpacing(z.key);
       let best = { sp: start, pt: z.pt };

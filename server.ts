@@ -347,6 +347,19 @@ const CC_PATCHES: Record<string, [string, string][]> = {
   'js/creator-23.js': [[
     '//should manage vertical centering here',
     'textObject.__fitPx = startingTextSize + parseInt(textObject.fontSize || \'0\'); //should manage vertical centering here',
+  ], [
+    // symbols are placed without checking the line width: a word followed by " {0}" or " {C}." now counts
+    // the symbol (and the punctuation after it) and goes to the next line with them
+    'if (wordToWrite && lineContext.measureText(wordToWrite).width + currentX >= textWidth && textArcRadius == 0) {',
+    'var __extra = 0; if (wordToWrite && wordToWrite != \' \' && !textOneLine) { var __k = __wi; '
+      + 'if (splitText[__k + 1] == \' \' && /^\\{[0-9wubrgcxsteqp\\/]+\\}$/i.test(splitText[__k + 2] || \'\')) { '
+      + '__extra = lineContext.measureText(\' \').width + textSize * 0.86; var __p = splitText[__k + 3]; '
+      + 'if (__p && /^[.,;:\u00bb)]+/.test(__p)) __extra += lineContext.measureText(__p.match(/^[.,;:\u00bb)]+/)[0]).width; } } '
+      + 'if (wordToWrite && lineContext.measureText(wordToWrite).width + __extra + currentX >= textWidth && textArcRadius == 0) {',
+  ], [
+    // position of the current word (splitText.indexOf(word) finds the first word with the same text)
+    'innerloop: for (word of splitText) {',
+    'var __wi = -1; innerloop: for (word of splitText) { __wi++;',
   ]],
 };
 const sendCc = (file: string, rel: string, res: express.Response) => {

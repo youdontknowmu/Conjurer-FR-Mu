@@ -1,7 +1,7 @@
 {
   "name": "conjurer-fr-mu",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Reconstruit des cartes MTG en français (texte Scryfall, illustration anglaise, moteur Card Conjurer local) et les enregistre dans la Library de SCMUI-MU.",
   "type": "module",
   "scripts": {
