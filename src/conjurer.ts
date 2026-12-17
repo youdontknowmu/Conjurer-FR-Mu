@@ -370,19 +370,41 @@ export class Conjurer {
     const g = c.getContext('2d')!;
     // Scryfall's card images have transparent rounded corners: fill them with the neighbouring picture
     // (a slightly enlarged copy underneath), so the square corners of our card are not black
+    // (after the AI upscale the transparency is lost and those corners come out white: so the original's
+    // corners are never used, whatever their colour: the card is drawn inside a rounded rectangle)
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    const k = 1.06;
+    const k = 1.1;
     g.drawImage(img, -W * (k - 1) / 2, -H * (k - 1) / 2, W * k, H * k);
-    g.drawImage(img, 0, 0);
+    const r = W * 0.06; // card corner radius ≈ 3 mm on 63 mm (+ margin)
+    g.save();
+    g.beginPath();
+    if ((g as any).roundRect) (g as any).roundRect(0, 0, W, H, r); else g.rect(r / 2, r / 2, W - r, H - r);
+    g.clip();
+    g.drawImage(img, 0, 0, W, H);
+    g.restore();
     const zones: [number, number][] = [];
     const add = (o: any, pad = 0.012) => { if (o) zones.push([Math.max(0, o.y - pad), Math.min(1, o.y + o.height + pad)]); };
-    add(t.title, 0.015); add(t.type, 0.015);
+    // title: from the very top (the corners are filled from a shifted copy that can bring the title up there)
+    if (t.title) zones.push([0, Math.min(1, t.title.y + t.title.height + 0.015)]);
+    add(t.type, 0.015);
     if (t.rules) zones.push([Math.max(0, t.rules.y - 0.015), 1]);
+    // blur a copy padded with stretched edges: at the image border a plain blur turns half transparent
+    // and lets the sharp text below show through
+    const B = Math.round(W / 45), P = B * 3;
+    const pad = document.createElement('canvas');
+    pad.width = W + 2 * P; pad.height = H + 2 * P;
+    const pg = pad.getContext('2d')!;
+    pg.drawImage(c, 0, 0, pad.width, pad.height);
+    pg.drawImage(c, P, P);
+    const blurred = document.createElement('canvas');
+    blurred.width = pad.width; blurred.height = pad.height;
+    const bg = blurred.getContext('2d')!;
+    bg.filter = `blur(${B}px)`;
+    bg.drawImage(pad, 0, 0);
     for (const [y0, y1] of zones) {
       g.save();
       g.beginPath(); g.rect(0, y0 * H, W, (y1 - y0) * H); g.clip();
-      g.filter = `blur(${Math.round(W / 45)}px)`;
-      g.drawImage(c, 0, 0);
+      g.drawImage(blurred, P, P, W, H, 0, 0, W, H);
       g.restore();
     }
     const dataUrl = c.toDataURL('image/jpeg', 0.95);
