@@ -76,6 +76,24 @@ export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sa
       };
     }
   }
+  // old French prints are sometimes incomplete at Scryfall (no type line, or no text): filled from another
+  // French print that has them
+  const faces = (c: ScryCard) => (c?.card_faces?.length ? c.card_faces : [c]);
+  const lacks = (c: ScryCard) => faces(c).some((f: ScryCard) => !f.printed_type_line || f.printed_text === undefined);
+  if (fr && lacks(fr)) {
+    const donor = (await prints()).find(c => c.id !== fr!.id && !lacks(c) && faces(c).length === faces(fr!).length);
+    if (donor) {
+      const fill = (f: ScryCard, d: ScryCard) => ({
+        ...f,
+        printed_type_line: f.printed_type_line || d.printed_type_line,
+        printed_text: f.printed_text ?? d.printed_text,
+        printed_name: f.printed_name || d.printed_name,
+      });
+      fr = fr.card_faces?.length
+        ? { ...fr, card_faces: fr.card_faces.map((f: ScryCard, i: number) => fill(f, donor.card_faces[i])) }
+        : fill(fr, donor);
+    }
+  }
   return { fr, sameSet };
 }
 

@@ -234,6 +234,10 @@ export const frTypo = (t: string) => String(t || '')
 const frTypoCard = (c: ScryCard): ScryCard => {
   const copy = JSON.parse(JSON.stringify(c));
   for (const f of [copy, ...(copy.card_faces || [])]) {
+    // last resort for incomplete French data: Card Conjurer skips a card without a type line, then fails
+    if (!f.printed_type_line && f.type_line) f.printed_type_line = f.type_line;
+    if (!f.printed_name && f.name) f.printed_name = f.name;
+    if (f.printed_text === undefined && f.oracle_text !== undefined) f.printed_text = f.oracle_text;
     if (f.printed_text) f.printed_text = frTypo(f.printed_text);
     if (f.flavor_text) f.flavor_text = frTypo(f.flavor_text);
   }

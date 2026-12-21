@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+- Impressions françaises incomplètes chez Scryfall (vieilles éditions : nom sans ligne de type ni texte) :
+  champs manquants repris d'une autre impression française (sinon de l'anglais) au lieu de l'erreur
+  « Cannot read properties of undefined (reading 'lang') ». Ex. Arcbound Ravager.
+
 ## 1.0.4
 
 - Planeswalkers à quatre capacités (statique + trois de loyauté) : cadre « Tall » comme les cartes imprimées
