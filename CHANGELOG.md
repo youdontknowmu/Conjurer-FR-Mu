@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+- Force/endurance : le cadre descend avec le texte (automatique et flèches « Position F/E »).
+- Texte de règles : quand Scryfall range le texte anglais dans une impression française (Emry, guetteuse du loch…), le texte français est pris sur une autre impression française ; s'il n'existe nulle part, une note le signale.
+
 ## 1.0.6
 
 - Force/endurance descendue (jusqu'à ~1,5 mm) seulement quand le texte de règles la gêne, avant de raccourcir

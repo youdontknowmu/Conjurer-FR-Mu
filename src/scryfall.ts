@@ -110,20 +110,38 @@ export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sa
   // old French prints are sometimes incomplete at Scryfall (no type line, or no text): filled from another
   // French print that has them
   const faces = (c: ScryCard) => (c?.card_faces?.length ? c.card_faces : [c]);
-  const lacks = (c: ScryCard) => faces(c).some((f: ScryCard) => !f.printed_type_line || f.printed_text === undefined);
+  const enFaces = faces(en);
+  const norm = (x: any) => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  // Scryfall sometimes fills a French print's text with the English one
+  const EN_WORDS = new Set(['the', 'you', 'your', 'when', 'whenever', 'this', 'card', 'target', 'each', 'of', 'to', 'and', 'may', 'it', 'its', 'cast', 'control']);
+  const englishText = (t: any, i: number) => {
+    if (t === undefined || t === null) return true;
+    const n = norm(t);
+    if (!n) return false;
+    if (n === norm(enFaces[i]?.oracle_text)) return true;
+    const words = n.split(/[^a-z\u00e0-\u00ff']+/).filter(Boolean);
+    return words.length > 6 && words.filter(w => EN_WORDS.has(w)).length / words.length > 0.18;
+  };
+  const englishType = (t: any, i: number) => !t || norm(t) === norm(enFaces[i]?.type_line);
+  const lacks = (c: ScryCard) => faces(c).some((f: ScryCard, i: number) => englishType(f.printed_type_line, i) || englishText(f.printed_text, i));
   if (fr && lacks(fr)) {
     const donor = (await prints()).find(c => c.id !== fr!.id && !lacks(c) && faces(c).length === faces(fr!).length);
     if (donor) {
-      const fill = (f: ScryCard, d: ScryCard) => ({
+      const fill = (f: ScryCard, d: ScryCard, i: number) => ({
         ...f,
-        printed_type_line: f.printed_type_line || d.printed_type_line,
-        printed_text: f.printed_text ?? d.printed_text,
+        printed_type_line: englishType(f.printed_type_line, i) ? d.printed_type_line : f.printed_type_line,
+        printed_text: englishText(f.printed_text, i) ? d.printed_text : f.printed_text,
         printed_name: f.printed_name || d.printed_name,
       });
       fr = fr.card_faces?.length
-        ? { ...fr, card_faces: fr.card_faces.map((f: ScryCard, i: number) => fill(f, donor.card_faces[i])) }
-        : fill(fr, donor);
+        ? { ...fr, card_faces: fr.card_faces.map((f: ScryCard, i: number) => fill(f, donor.card_faces[i], i)) }
+        : fill(fr, donor, 0);
     }
+  }
+  // still no French text anywhere: say so (the English text is shown)
+  if (fr && faces(fr).some((f: ScryCard, i: number) => englishText(f.printed_text, i))) {
+    fr = { ...fr, __englishText: true };
+    for (const [i, f] of faces(fr).entries()) if (englishText(f.printed_text, i)) delete (f as any).printed_text;
   }
   return { fr, sameSet };
 }

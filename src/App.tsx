@@ -119,6 +119,7 @@ export default function App() {
     const notes = await c.rebuild(en, fr, { collectorInfo: collector, face });
     if (sameSet && frameFor(en).warning && hasRealFrenchScan(fr) && pngOf(fr, 0)) notes.push('« Image FR officielle » garde le cadre d’origine de cette version');
     if (typeNote) notes.push(typeNote);
+    if ((fr as any).__englishText) notes.push('Texte français absent chez Scryfall pour toutes les impressions : texte anglais affiché (à traduire dans « Corriger le texte »)');
     if (!sameSet) notes.unshift(`Texte français pris dans ${String(fr.set).toUpperCase()} (pas de version française de ${String(en.set).toUpperCase()})`);
     const keep = item.en?.id === en.id ? {} : { frontName: undefined };
     patch(item.id, { status: item.status === 'saved' ? 'saved' : 'ready', en, fr, frSameSet: sameSet, notes, face, ...keep, ...(prints ? { prints } : {}), error: undefined });

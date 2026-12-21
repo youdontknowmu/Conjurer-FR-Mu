@@ -309,8 +309,25 @@ export class Conjurer {
 
   /** Redraw from a clean context (a failed image draw can leave a translation behind).
    *  withText: re-render the text layer first (colours and boxes may have changed with the frame). */
+  /** The P/T box image follows the P/T text when it is lowered. */
+  private syncPtFrame() {
+    const w = this.w, pt = w.card.text?.pt;
+    const dy = pt && pt.__origY !== undefined ? pt.y - pt.__origY : 0;
+    let moved = false;
+    for (const f of w.card.frames || []) {
+      if (!/Power\/Toughness/i.test(f.name || '') || !f.bounds) continue;
+      if (!f.__origBounds) { f.__origBounds = { ...f.bounds }; if (!f.ogBounds) f.ogBounds = { ...f.bounds }; }
+      const y = (f.__origBounds.y || 0) + dy;
+      if (f.bounds.y !== y) { f.bounds = { ...f.__origBounds, y }; moved = true; }
+    }
+    const ok = (im: any) => !im || (im.complete && im.naturalWidth > 0);
+    const ready = (w.card.frames || []).every((f: any) => ok(f.image) && (f.masks || []).every((m: any) => ok(m.image)));
+    if (moved && ready) { try { w.drawFrames(); } catch (_) {} }
+  }
+
   async redraw(withText = false) {
     const w = this.w;
+    this.syncPtFrame();
     if (withText) {
       try { await w.drawText(); } catch (_) {}
     }
@@ -940,6 +957,7 @@ export class Conjurer {
     // 5. overlaps (P/T box, set symbol, back-face bar), then a clean render
     await sleep(600);
     const fixes = this.fixOverlaps();
+    this.syncPtFrame();
     if (fixes.length) notes.push(...fixes);
     await sleep(900);
     await this.redraw(true);
@@ -1161,7 +1179,7 @@ export class Conjurer {
   }
 
   /** Move / scale the set symbol (px of the card canvas, zoom in %). */
-  /** Move the P/T text by hand (kept through "Recaler"). */
+  /** Move the P/T (text and box) by hand (kept through "Recaler"). */
   async nudgePt(dy: number) {
     const t = this.w.card.text.pt;
     if (!t) return;
