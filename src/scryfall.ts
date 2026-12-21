@@ -54,6 +54,37 @@ export async function englishPrints(oracleId: string): Promise<ScryCard[]> {
 const frName = (c: ScryCard): string =>
   c?.printed_name || (c?.card_faces || []).map((f: ScryCard) => f.printed_name).filter(Boolean).join(' // ') || '';
 
+/** French name of an English subtype, read from a French card that has only that subtype (cached). */
+const SUB_KEY = 'cfr.subtypes';
+async function frenchSubtype(sub: string): Promise<string | null> {
+  let cache: Record<string, string> = {};
+  try { cache = JSON.parse(localStorage.getItem(SUB_KEY) || '{}'); } catch (_) {}
+  if (cache[sub]) return cache[sub];
+  const list = await searchAll(`t:"${sub}" lang:fr`, '&include_multilingual=true&unique=prints', 2).catch(() => [] as ScryCard[]);
+  for (const c of list) {
+    for (const f of (c.card_faces?.length ? c.card_faces : [c])) {
+      const subs = String(f.type_line || '').split(/\s+\u2014\s+/)[1]?.trim().split(/\s+/) || [];
+      const frSub = String(f.printed_type_line || '').split(/\s*[:\u2014]\s*/)[1]?.trim();
+      if (subs.length === 1 && subs[0] === sub && frSub && !/\bet\b/.test(frSub)) {
+        cache[sub] = frSub.toLowerCase();
+        try { localStorage.setItem(SUB_KEY, JSON.stringify(cache)); } catch (_) {}
+        return cache[sub];
+      }
+    }
+  }
+  return null;
+}
+
+/** French type line rebuilt from the English one (card types translated, subtypes looked up). */
+export async function rebuildFrenchTypeLine(typeLine: string, frenchTypes: (t: string) => string): Promise<{ line: string; complete: boolean }> {
+  const [main, sub] = String(typeLine).split(/\s+\u2014\s+/);
+  const head = frenchTypes(main);
+  if (!sub) return { line: head, complete: true };
+  const subs = sub.trim().split(/\s+/);
+  const fr = await Promise.all(subs.map(frenchSubtype));
+  return { line: `${head} : ${subs.map((s, i) => fr[i] || s).join(' et ')}`, complete: fr.every(Boolean) };
+}
+
 export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sameSet: boolean }> {
   const same = await get(`/cards/${encodeURIComponent(en.set)}/${encodeURIComponent(en.collector_number)}/fr`);
   let all: ScryCard[] | null = null;

@@ -231,15 +231,35 @@ function sagaParts(text: string) {
 export const frTypo = (t: string) => String(t || '')
   .replace(/\u00ab\s+/g, '\u00ab\u00a0').replace(/\s+\u00bb/g, '\u00a0\u00bb')
   .replace(/ ([:;!?])(?=\s|$)/g, '\u00a0$1');
+/** Card types of an English type line in French (subtypes stay in English: no dictionary for them). */
+const TYPE_FR: Record<string, [string, string]> = { // [noun, adjective]
+  Creature: ['Créature', ''], Artifact: ['Artefact', ''], Enchantment: ['Enchantement', ''], Land: ['Terrain', ''],
+  Instant: ['Éphémère', ''], Sorcery: ['Rituel', ''], Planeswalker: ['Planeswalker', ''], Battle: ['Bataille', ''],
+  Kindred: ['Tribal', ''], Tribal: ['Tribal', ''], Legendary: ['', 'légendaire'], Basic: ['', 'de base'],
+  Snow: ['', 'neigeux'], World: ['', 'du monde'], Token: ['Jeton', ''],
+};
+export function frenchTypes(typeLine: string): string {
+  const [main, sub] = String(typeLine).split(/\s+[\u2014-]\s+/);
+  const words = main.split(/\s+/);
+  const nouns = words.filter(w => TYPE_FR[w]?.[0]).map(w => TYPE_FR[w][0]);
+  const adjs = words.filter(w => TYPE_FR[w]?.[1]).map(w => TYPE_FR[w][1]);
+  const unknown = words.filter(w => !TYPE_FR[w]);
+  // "Artifact Creature" -> "Créature-artefact"
+  let head = nouns.length === 2 && nouns.includes('Créature') ? `Créature-${nouns.find(n => n !== 'Créature')!.toLowerCase()}` : nouns.join(' ');
+  head = [head, ...adjs, ...unknown].filter(Boolean).join(' ');
+  return sub ? `${head} : ${sub}` : head;
+}
+
 const frTypoCard = (c: ScryCard): ScryCard => {
   const copy = JSON.parse(JSON.stringify(c));
   for (const f of [copy, ...(copy.card_faces || [])]) {
     // last resort for incomplete French data: Card Conjurer skips a card without a type line, then fails
-    if (!f.printed_type_line && f.type_line) f.printed_type_line = f.type_line;
+    if (!f.printed_type_line && f.type_line) { f.printed_type_line = frenchTypes(f.type_line); copy.__typeFromEnglish = true; }
     if (!f.printed_name && f.name) f.printed_name = f.name;
     if (f.printed_text === undefined && f.oracle_text !== undefined) f.printed_text = f.oracle_text;
-    if (f.printed_text) f.printed_text = frTypo(f.printed_text);
-    if (f.flavor_text) f.flavor_text = frTypo(f.flavor_text);
+    if (f.printed_text) f.printed_text = frTypo(f.printed_text).replace(/<i>/g, '{i}').replace(/<\/i>/g, '{/i}');
+    // flavor text is already italic: a word Scryfall marks <i>…</i> stands out in roman, as printed
+    if (f.flavor_text) f.flavor_text = frTypo(f.flavor_text).replace(/<i>/g, '{/i}').replace(/<\/i>/g, '{i}');
   }
   return copy;
 };
@@ -853,6 +873,9 @@ export class Conjurer {
     const face = isDoubleFaced(en) ? (opts.face || 0) : 0;
     const frame = frameFor(en);
     if (frame.warning) notes.push(frame.warning);
+    if ([fr, ...(fr.card_faces || [])].some((f: ScryCard) => f && !f.printed_type_line && f.type_line) && !(fr.printed_type_line || fr.card_faces?.every((f: ScryCard) => f.printed_type_line))) {
+      notes.push('Ligne de type absente chez Scryfall en français : types traduits, sous-types en anglais (à corriger dans « Corriger le texte »)');
+    }
     if (layout === 'frontOnly') notes.push(`Mise en page ${en.layout} non gérée : seule la première moitié est reconstruite`);
 
     // 1-2. frame, text boxes and French text
@@ -1024,6 +1047,11 @@ export class Conjurer {
   fixOverlaps(): string[] {
     const w = this.w, card = w.card, out: string[] = [];
     const t = card.text.type;
+    const ptBox = card.text.pt;
+    if (ptBox) {
+      if (ptBox.__origY === undefined) ptBox.__origY = ptBox.y;
+      ptBox.y = ptBox.__origY + (ptBox.__userDy || 0);
+    }
     const obstacles = ['pt', 'flipsideType', 'flipSideReminder', 'reminder']
       .map(k => card.text[k]).filter((o: any) => o && o.text && String(o.text).trim());
     for (const key of ['rules', 'rules2']) {
@@ -1041,6 +1069,10 @@ export class Conjurer {
           continue;
         }
         const overlapX = r.x < ox + ow && ox < r.x + r.width;
+        // the rules text runs into the P/T: lower the P/T first (up to ~1.5 mm, still inside its box)
+        if (o === ptBox && overlapX && !ptBox.__userDy && r.y + r.height > o.y - 0.004) {
+          ptBox.y = ptBox.__origY + Math.min(0.006, r.y + r.height - (ptBox.__origY - 0.004));
+        }
         const top = o.y - 0.004;
         if (overlapX && top > r.y + 0.05 && r.y + r.height > top) {
           r.height = top - r.y;
@@ -1129,6 +1161,16 @@ export class Conjurer {
   }
 
   /** Move / scale the set symbol (px of the card canvas, zoom in %). */
+  /** Move the P/T text by hand (kept through "Recaler"). */
+  async nudgePt(dy: number) {
+    const t = this.w.card.text.pt;
+    if (!t) return;
+    if (t.__origY === undefined) t.__origY = t.y;
+    t.__userDy = Math.round(((t.y - t.__origY) + dy) * 1000) / 1000 || 0.0000001;
+    t.y = t.__origY + t.__userDy;
+    await this.redraw(true);
+  }
+
   async nudgeSetSymbol(dx: number, dy: number, dzoom = 0) {
     const x = this.q('#setSymbol-x'), y = this.q('#setSymbol-y'), z = this.q('#setSymbol-zoom');
     x.value = Number(x.value) + dx;

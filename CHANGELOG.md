@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.6
+
+- Force/endurance descendue (jusqu'à ~1,5 mm) seulement quand le texte de règles la gêne, avant de raccourcir
+  la case ; flèches *Position F/E* pour la régler à la main.
+- Texte d'ambiance : un mot marqué en italique par Scryfall (`<i>…</i>`) ressort en romain, comme imprimé
+  (au lieu d'afficher les balises).
+- Ligne de type absente de l'impression française chez Scryfall (ex. MSH) : reconstituée, types traduits et
+  sous-types repris d'autres cartes françaises (« dieu et ensorceleur et méchant »), avec une note.
+
 ## 1.0.5
 
 - Impressions françaises incomplètes chez Scryfall (vieilles éditions : nom sans ligne de type ni texte) :

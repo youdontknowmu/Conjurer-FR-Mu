@@ -4,8 +4,8 @@ import {
   ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ZoomIn, ZoomOut, Maximize, Layers, FolderOpen, Search,
   Image as ImageIcon, Type, RefreshCw, Trash2, SlidersHorizontal,
 } from 'lucide-react';
-import { Conjurer, MIN_TEXT_PT, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, pngOf, hasRealFrenchScan, type ScryCard } from './conjurer';
-import { resolveCard, englishPrints, frenchFor, defaultPrint, parseDecklist, type DeckLine } from './scryfall';
+import { Conjurer, MIN_TEXT_PT, frenchTypes, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, pngOf, hasRealFrenchScan, type ScryCard } from './conjurer';
+import { resolveCard, englishPrints, frenchFor, defaultPrint, parseDecklist, rebuildFrenchTypeLine, type DeckLine } from './scryfall';
 
 const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -106,9 +106,19 @@ export default function App() {
     const { fr, sameSet } = await frenchFor(en);
     if (!fr) throw new Error('Pas d’impression française chez Scryfall pour cette carte');
     if (!(fr.printed_text || fr.card_faces?.[0]?.printed_text || fr.printed_name)) throw new Error('Impression française sans texte imprimé chez Scryfall');
+    // French print without a type line at Scryfall: rebuilt (card types translated, subtypes from other French cards)
+    let typeNote = '';
+    for (const f of (fr.card_faces?.length ? fr.card_faces : [fr])) {
+      if (f.printed_type_line || !f.type_line) continue;
+      const r = await rebuildFrenchTypeLine(f.type_line, frenchTypes);
+      f.printed_type_line = r.line;
+      typeNote = r.complete ? 'Ligne de type reconstituée (absente chez Scryfall en français) : à vérifier'
+        : 'Ligne de type reconstituée, sous-types non trouvés laissés en anglais (à corriger dans « Corriger le texte »)';
+    }
     setBusy('Reconstruction…');
     const notes = await c.rebuild(en, fr, { collectorInfo: collector, face });
     if (sameSet && frameFor(en).warning && hasRealFrenchScan(fr) && pngOf(fr, 0)) notes.push('« Image FR officielle » garde le cadre d’origine de cette version');
+    if (typeNote) notes.push(typeNote);
     if (!sameSet) notes.unshift(`Texte français pris dans ${String(fr.set).toUpperCase()} (pas de version française de ${String(en.set).toUpperCase()})`);
     const keep = item.en?.id === en.id ? {} : { frontName: undefined };
     patch(item.id, { status: item.status === 'saved' ? 'saved' : 'ready', en, fr, frSameSet: sameSet, notes, face, ...keep, ...(prints ? { prints } : {}), error: undefined });
@@ -464,6 +474,15 @@ export default function App() {
                     </div>
                   ))}
                   <p className="text-[10px] text-white/30">Tailles à l’impression, en points. Une case pleine ne grandit pas : resserre l’interligne d’abord.</p>
+                  {cj.current?.hasText('pt') && String(cj.current?.textOf('pt') || '').trim() && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-white/60">Position F/E</span>
+                      <div className="flex items-center gap-1">
+                        <IconBtn onClick={() => tool(() => cj.current!.nudgePt(-0.002))} title="Monter la force/endurance"><ArrowUp size={12} /></IconBtn>
+                        <IconBtn onClick={() => tool(() => cj.current!.nudgePt(0.002))} title="Descendre la force/endurance"><ArrowDown size={12} /></IconBtn>
+                      </div>
+                    </div>
+                  )}
                   <button onClick={() => tool(async () => { cj.current!.fixOverlaps(); })} className="w-full mt-1 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-bold text-white/70">
                     Recaler (F/E, symbole)
                   </button>
