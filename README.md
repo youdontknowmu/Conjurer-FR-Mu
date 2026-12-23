@@ -47,8 +47,8 @@ Avec une copie complète de Card Conjurer sur le disque : `$env:CC_LOCAL_DIR="D:
    L'éditeur Card Conjurer complet est disponible en bas pour tout le reste.
 4. **Dans SCMUI** : *Enregistrer dans SCMUI* écrit `Nom FR (SET numéro) FR.png` dans la Library et passe à la carte suivante.
 
-**Toute une liste** : *Traiter toute la liste* reconstruit les cartes à la suite et enregistre celles sans avertissement.
-Les autres restent en orange dans la liste (raison au survol) jusqu'à leur enregistrement.
+**Toute une liste** : *Préparer toute la liste* reconstruit les cartes à la suite et met en orange celles à regarder de près
+(raison au survol). Rien n'est enregistré : chaque carte part dans SCMUI seulement avec le bouton *Enregistrer*.
 
 **Jetons** : `jeton Trésor`, `token Rhino`, `t:rhino`, `1 Treasure (TMH3) 5` ou `tMH3 5`.
 

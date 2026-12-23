@@ -60,7 +60,6 @@ export default function App() {
   const [translating, setTranslating] = useState<number[] | null>(null);
   const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
   const stopBatch = useRef(false);
-  const [autoSave, setAutoSave] = useState(true);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [listText, setListText] = useState('');
   const [busy, setBusy] = useState<string>('');
@@ -313,32 +312,29 @@ export default function App() {
   };
 
   // ---------------------------------------------------------------- whole list
-  /** Rebuild every card not saved yet; the ones without any warning are saved, the others wait for a look. */
+  /** Rebuild every card not saved yet (both faces) and mark the ones to look at. Nothing is saved here:
+   *  only the Save button writes into the Library. */
   const runBatch = async () => {
     keepEdits();
     const todo = itemsRef.current.filter(i => i.status !== 'saved').map(i => i.id);
     if (!todo.length || busy || !ccReady) return;
     stopBatch.current = false;
-    let saved = 0;
     for (const [n, id] of todo.entries()) {
       if (stopBatch.current) break;
       if (!find(id)) continue; // removed meanwhile
       setBatch({ done: n, total: todo.length });
       setCurrentId(id);
       try {
-        const start = find(id)!;
-        if (start.en && isDoubleFaced(start.en) && (start.face || 0) !== 0 && !start.frontName) patch(id, { face: 0 });
-        await load(find(id)!);
-        for (;;) {
-          const item = find(id);
-          if (!item?.en) break;
-          const why = reviewReasons(item.notes || [], cj.current!.textSizes());
-          if (why.length || !autoSave) { patch(id, { status: 'review', review: why }); break; }
-          setBusy('Enregistrement…');
-          const { done } = await store(id);
-          if (done) { saved++; break; }
-          await rebuild(find(id)!, item.en, undefined, 1); // back face
+        const start = find(id)!, face = start.face || 0;
+        await load(start);
+        const why = reviewReasons(find(id)?.notes || [], cj.current!.textSizes());
+        const en = find(id)?.en;
+        if (en && isDoubleFaced(en)) {
+          await rebuild(find(id)!, en, undefined, 1 - face);
+          why.push(...reviewReasons(find(id)?.notes || [], cj.current!.textSizes()).map(w => `${face ? 'recto' : 'verso'} : ${w}`));
+          await rebuild(find(id)!, en, undefined, face); // back to the face to save first
         }
+        if (find(id)) patch(id, { status: why.length ? 'review' : 'ready', review: why });
       } catch (e: any) {
         if (find(id)) patch(id, { status: 'error', error: e.message || String(e) });
       }
@@ -346,7 +342,7 @@ export default function App() {
     }
     setBatch(null);
     const left = itemsRef.current.filter(i => i.status === 'review' || i.status === 'error').length;
-    setToast({ kind: left ? 'err' : 'ok', text: `${stopBatch.current ? 'Arrêté. ' : ''}${saved} carte${saved > 1 ? 's' : ''} enregistrée${saved > 1 ? 's' : ''}${left ? `, ${left} à vérifier dans la liste` : ''}` });
+    setToast({ kind: left ? 'err' : 'ok', text: `${stopBatch.current ? 'Arrêté' : 'Liste prête'} : ${left ? `${left} carte${left > 1 ? 's' : ''} à regarder de près (en orange)` : 'aucun avertissement'}. Rien n’est enregistré tant que tu ne cliques pas sur Enregistrer.` });
   };
 
   // ---------------------------------------------------------------- translations
@@ -488,15 +484,11 @@ export default function App() {
               </button>
             ) : (
               <button onClick={runBatch} disabled={!!busy || !ccReady || !items.some(i => i.status !== 'saved')}
-                title="Reconstruit à la suite toutes les cartes pas encore enregistrées. Celles qui ont un avertissement attendent ta vérification."
+                title="Reconstruit à la suite toutes les cartes pas encore enregistrées et signale en orange celles à regarder de près. N’enregistre rien."
                 className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 disabled:opacity-40 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
-                <Play size={12} /> Traiter toute la liste ({items.filter(i => i.status !== 'saved').length})
+                <Play size={12} /> Préparer toute la liste ({items.filter(i => i.status !== 'saved').length})
               </button>
             )}
-            <label className="flex items-center justify-between text-[11px] text-white/50 cursor-pointer">
-              Enregistrer celles sans avertissement
-              <input type="checkbox" checked={autoSave} onChange={e => setAutoSave(e.target.checked)} />
-            </label>
             {toTranslate.length > 0 && (
               <button onClick={() => setTranslating(toTranslate.map(i => i.id))} disabled={!!busy || !!batch}
                 className="w-full py-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 disabled:opacity-40 rounded-xl text-xs font-bold flex items-center justify-center gap-2">

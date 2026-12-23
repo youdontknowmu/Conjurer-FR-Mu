@@ -49,7 +49,9 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   const page = await browser.newPage({ viewport: { width: 1700, height: 1250 } });
   const errors: string[] = [];
-  page.on('pageerror', e => errors.push(String(e.message).slice(0, 200)));
+  // errors of the tool itself (/app/) fail the run; Card Conjurer's own (page loading, frame switches) are listed
+  const foreign = new Set<string>();
+  page.on('pageerror', e => { const m = String(e.message).slice(0, 200); if (/\/app\//.test(String(e.stack))) errors.push(m); else foreign.add(m); });
   page.on('dialog', d => d.accept());
   // a picture for every card
   await page.setContent('<canvas width="745" height="1040"></canvas>');
@@ -80,25 +82,31 @@ async function main() {
   await page.goto(URL0);
   await page.waitForSelector('text=Card Conjurer prêt', { timeout: 300000 });
 
-  await step('traiter toute la liste', async () => {
+  await step('préparer toute la liste', async () => {
     const lines = Object.entries(CARDS).map(([n, c]) => (c.en[0].layout.includes('token') ? (n.includes('//') ? 'tCMM 7' : `jeton ${n}`) : `1 ${n}`));
     await page.fill('textarea', lines.join('\n'));
     await page.click('text=Ajouter (Ctrl+Entrée)');
     await idle(page);
-    await page.click('text=Traiter toute la liste');
+    await page.click('text=Préparer toute la liste');
     await idle(page);
     const all = await page.locator('[data-card]').evaluateAll(l => l.map(e => ({ s: e.getAttribute('data-status'), t: (e as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), why: e.getAttribute('title') })));
     for (const x of all) console.log(`      ${x.s} | ${x.t}${x.why ? ` | ${x.why}` : ''}`);
     assert.equal(all.length, Object.keys(CARDS).length);
-    assert.deepEqual(all.filter(x => !['saved', 'review'].includes(x.s!)), []);
+    assert.deepEqual(all.filter(x => !['ready', 'review'].includes(x.s!)), []);
   });
-  await step('cartes sans avertissement enregistrées, versos appariés', async () => {
+  await step('rien n’est enregistré sans un clic', async () => {
+    assert.deepEqual(fs.readdirSync(front), []);
+    assert.ok(!fs.existsSync(back));
     // Ravager comes after a split card: it used to fail
-    for (const n of [/Ragavan/, /Dévastateur|Ravageur|Arcbound/]) assert.equal(await status(page, n), 'saved');
-    assert.equal(await status(page, /Emry/), 'saved');
-    const f = fs.readdirSync(front), b = fs.readdirSync(back);
-    assert.ok(f.some(x => x.startsWith('Ragavan')) && b.length >= 1, `${f} / ${b}`);
-    for (const x of b) assert.ok(f.includes(x), `verso sans recto : ${x}`);
+    for (const n of [/Ragavan/, /Emry/, /Ravageur/]) assert.equal(await status(page, n), 'ready');
+  });
+  await step('recto puis verso enregistrés au clic, sous le même nom', async () => {
+    await open(page, /Fouineur/);
+    await page.click('text=Enregistrer le recto'); await page.waitForTimeout(1500); await idle(page);
+    assert.equal(fs.readdirSync(front).length, 1);
+    await page.click('text=Enregistrer le verso'); await page.waitForTimeout(1500); await idle(page);
+    assert.deepEqual(fs.readdirSync(back), fs.readdirSync(front));
+    assert.equal(await status(page, /Fouineur/), 'saved');
   });
   await step('cartes à vérifier gardées de côté', async () => {
     assert.equal(await status(page, /Lantern/), 'review');
@@ -157,15 +165,15 @@ async function main() {
   });
   await step('réenregistrer remplace le fichier', async () => {
     await open(page, /Emry/);
+    await page.click('text=Enregistrer dans SCMUI'); await page.waitForTimeout(2500); await idle(page);
+    await open(page, /Emry/);
     const n = fs.readdirSync(front).length;
+    assert.ok(fs.readdirSync(front).some(f => f.startsWith('Emry')));
     await page.click('text=Enregistrer dans SCMUI'); await page.waitForTimeout(2500); await idle(page);
     assert.equal(fs.readdirSync(front).length, n);
   });
-  await step('aucune erreur dans la page', async () => {
-    // harmless: Card Conjurer declares these again each time it switches frames; a set symbol that cannot be
-    // downloaded (offline) is drawn once before being replaced by a blank one
-    assert.deepEqual([...new Set(errors)].filter(e => !/has already been declared|'broken' state/.test(e)), []);
-  });
+  await step('aucune erreur de Conjurer FR', async () => assert.deepEqual([...new Set(errors)], []));
+  for (const m of foreign) console.log(`      (Card Conjurer, sans gravité) ${m}`);
   if (process.env.KEEP) { fs.mkdirSync(path.join(ROOT, 'test-results'), { recursive: true }); await page.screenshot({ path: path.join(ROOT, 'test-results', 'interface.png') }); }
   await browser.close();
 }

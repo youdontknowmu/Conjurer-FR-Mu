@@ -4,8 +4,8 @@
 
 - **Liste et retouches conservées** : la liste, les tailles, positions, cadrages et textes corrigés sont gardés d'une carte
   à l'autre et après fermeture. *Refaire* repart de zéro. Enregistrer à nouveau une carte remplace son fichier.
-- **Traiter toute la liste** : les cartes sont reconstruites à la suite ; celles sans avertissement sont enregistrées
-  (option), les autres attendent une vérification, avec la raison au survol.
+- **Préparer toute la liste** : les cartes sont reconstruites à la suite et celles à regarder de près passent en orange, avec la
+  raison au survol. Rien n'est enregistré sans un clic sur *Enregistrer*.
 - **Traduire avec Claude** : pour les textes absents en français chez Scryfall, une demande à copier dans Claude et sa réponse
   à recoller (une ou plusieurs cartes à la fois). Symboles et nombres sont comparés au texte anglais. Traductions réutilisées ensuite.
 - **Cartes jamais imprimées en français** : reconstruites au lieu d'afficher une erreur.
