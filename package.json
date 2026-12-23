@@ -1,7 +1,7 @@
 {
   "name": "conjurer-fr-mu",
   "private": true,
-  "version": "1.0.7",
+  "version": "1.1.0",
   "description": "Reconstruit des cartes MTG en français (texte Scryfall, illustration anglaise, moteur Card Conjurer local) et les enregistre dans la Library de SCMUI-MU.",
   "type": "module",
   "scripts": {
@@ -9,6 +9,9 @@
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=out/server.cjs",
     "start": "npm run build && electron .",
     "lint": "tsc --noEmit",
+    "test:unit": "tsx --test tests/unit.test.ts",
+    "test:cards": "tsx tests/cards.test.ts",
+    "test": "npm run lint && npm run test:unit && npm run test:cards",
     "desktop:build:win": "npm run build && electron-builder --win --publish never",
     "fetch-upscayl": "node scripts/fetch-upscayl.mjs"
   },
@@ -30,6 +33,7 @@
     "electron": "^42.11.18",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",

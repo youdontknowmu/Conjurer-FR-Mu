@@ -47,6 +47,17 @@ Avec une copie complète de Card Conjurer sur le disque : `$env:CC_LOCAL_DIR="D:
    L'éditeur Card Conjurer complet est disponible en bas pour tout le reste.
 4. **Dans SCMUI** : *Enregistrer dans SCMUI* écrit `Nom FR (SET numéro) FR.png` dans la Library et passe à la carte suivante.
 
+**Toute une liste** : *Traiter toute la liste* reconstruit les cartes à la suite et enregistre celles sans avertissement.
+Les autres restent en orange dans la liste (raison au survol) jusqu'à leur enregistrement.
+
+**Jetons** : `jeton Trésor`, `token Rhino`, `t:rhino`, `1 Treasure (TMH3) 5` ou `tMH3 5`.
+
+**Texte français absent chez Scryfall** : *Traduire avec Claude* copie une demande à coller dans une conversation Claude ;
+sa réponse, recollée dans la fenêtre, est contrôlée puis utilisée.
+
+La liste, les retouches et les traductions sont gardées sur le disque (`session.json` et `translations.json`, à côté de `config.json`).
+Les changements de cadre faits dans l'éditeur Card Conjurer complet ne sont pas gardés.
+
 La Library est détectée automatiquement (SCMUI installé : `%APPDATA%\SCMUI\src\Library\front`,
 SCMUI en développement : `C:\Dev\SCM-UI_MU\src\Library\front`) et peut être changée dans l'en-tête.
 
@@ -138,3 +149,14 @@ tests) laisse *+* agrandir la case vers le bas : à vérifier à l'œil, le text
 Card Conjurer : © Kyle Burton et contributeurs. Polices, cadres et symboles Magic : © Wizards of the Coast ; ils sont
 téléchargés à la demande et ne font pas partie de ce dépôt. Données et images de cartes : [Scryfall](https://scryfall.com).
 Usage personnel, non commercial.
+
+## Tests
+
+```powershell
+npm.cmd run test:unit                 # rapide, sans navigateur
+npx.cmd playwright install chromium   # une seule fois
+npm.cmd run test:cards                # reconstruit les cartes pièges (environ 10 minutes)
+```
+
+Les données Scryfall sont simulées (`tests/cards.json`) : pour ajouter une carte piège, y copier sa version anglaise et ses
+versions françaises.

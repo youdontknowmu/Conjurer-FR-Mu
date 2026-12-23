@@ -6,3 +6,7 @@ config.json
 out
 release
 /upscayl/
+session.json
+translations.json
+*.json.part
+test-results/

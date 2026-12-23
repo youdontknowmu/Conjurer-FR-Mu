@@ -1,0 +1,1657 @@
+{
+ "Virtue of Courage": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-09-08",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "voc-en",
+    "oracle_id": "voc",
+    "name": "Virtue of Courage // Embereth Blaze",
+    "layout": "adventure",
+    "set": "woe",
+    "collector_number": "157",
+    "mana_cost": "{3}{R}{R} // {1}{R}",
+    "type_line": "Enchantment // Instant — Adventure",
+    "colors": [
+     "R"
+    ],
+    "artist": "Piotr Dura",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/voc.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/voc.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/voc.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/voc.png"
+    },
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Virtue of Courage",
+      "mana_cost": "{3}{R}{R}",
+      "type_line": "Enchantment",
+      "oracle_text": "Whenever a source you control deals noncombat damage to an opponent, you may exile that many cards from the top of your library. You may play those cards this turn.",
+      "artist": "Piotr Dura"
+     },
+     {
+      "object": "card_face",
+      "name": "Embereth Blaze",
+      "mana_cost": "{1}{R}",
+      "type_line": "Instant — Adventure",
+      "oracle_text": "Embereth Blaze deals 2 damage to any target. (Then exile this card. You may cast the enchantment later from exile.)",
+      "artist": "Piotr Dura"
+     }
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-09-08",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "voc-fr",
+    "oracle_id": "voc",
+    "name": "Virtue of Courage // Embereth Blaze",
+    "layout": "adventure",
+    "set": "woe",
+    "collector_number": "157",
+    "mana_cost": "{3}{R}{R} // {1}{R}",
+    "type_line": "Enchantment // Instant — Adventure",
+    "colors": [
+     "R"
+    ],
+    "artist": "Piotr Dura",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/voc.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/voc.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/voc.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/voc.png"
+    },
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Virtue of Courage",
+      "mana_cost": "{3}{R}{R}",
+      "type_line": "Enchantment",
+      "oracle_text": "Whenever a source you control deals noncombat damage to an opponent, you may exile that many cards from the top of your library. You may play those cards this turn.",
+      "artist": "Piotr Dura",
+      "printed_name": "Vertu de courage",
+      "printed_type_line": "Enchantement",
+      "printed_text": "À chaque fois qu'une source que vous contrôlez inflige des blessures non-combat à un adversaire, vous pouvez exiler autant de cartes du dessus de votre bibliothèque. Vous pouvez jouer ces cartes ce tour-ci."
+     },
+     {
+      "object": "card_face",
+      "name": "Embereth Blaze",
+      "mana_cost": "{1}{R}",
+      "type_line": "Instant — Adventure",
+      "oracle_text": "Embereth Blaze deals 2 damage to any target. (Then exile this card. You may cast the enchantment later from exile.)",
+      "artist": "Piotr Dura",
+      "printed_name": "Brasier de Braisereth",
+      "printed_type_line": "Éphémère : aventure",
+      "printed_text": "L'Brasier de Braisereth inflige 2 blessures à n'importe quelle cible. (Puis exilez cette carte. Vous pourrez lancer l'enchantement plus tard depuis l'exil.)"
+     }
+    ],
+    "printed_name": "Vertu de courage // Brasier de Braisereth"
+   }
+  ]
+ },
+ "Brightclimb Pathway": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2020-09-25",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "bcp-en",
+    "oracle_id": "bcp",
+    "name": "Brightclimb Pathway // Grimclimb Pathway",
+    "layout": "modal_dfc",
+    "set": "znr",
+    "collector_number": "259",
+    "type_line": "Land // Land",
+    "colors": [],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Brightclimb Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {W}.",
+      "colors": [],
+      "artist": "Dimitar Marinski",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/bcp1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/bcp1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/bcp1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/bcp1.png"
+      }
+     },
+     {
+      "object": "card_face",
+      "name": "Grimclimb Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {B}.",
+      "colors": [],
+      "artist": "Dimitar Marinski",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/bcp2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/bcp2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/bcp2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/bcp2.png"
+      }
+     }
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2020-09-25",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "bcp-fr",
+    "oracle_id": "bcp",
+    "name": "Brightclimb Pathway // Grimclimb Pathway",
+    "layout": "modal_dfc",
+    "set": "znr",
+    "collector_number": "259",
+    "type_line": "Land // Land",
+    "colors": [],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Brightclimb Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {W}.",
+      "colors": [],
+      "artist": "Dimitar Marinski",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/bcp1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/bcp1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/bcp1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/bcp1.png"
+      },
+      "printed_name": "Sentier de l'ascension radieuse",
+      "printed_type_line": "Terrain",
+      "printed_text": "{T} : Ajoutez {W}."
+     },
+     {
+      "object": "card_face",
+      "name": "Grimclimb Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {B}.",
+      "colors": [],
+      "artist": "Dimitar Marinski",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/bcp2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/bcp2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/bcp2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/bcp2.png"
+      },
+      "printed_name": "Sentier de l'ascension sinistre",
+      "printed_type_line": "Terrain",
+      "printed_text": "{T} : Ajoutez {B}."
+     }
+    ]
+   }
+  ]
+ },
+ "Shatterskull Smashing": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2020-09-25",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "sbm-en",
+    "oracle_id": "sbm",
+    "name": "Shatterskull Smashing // Shatterskull, the Hammer Pass",
+    "layout": "modal_dfc",
+    "set": "znr",
+    "collector_number": "161",
+    "type_line": "Sorcery // Land",
+    "colors": [
+     "R"
+    ],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Shatterskull Smashing",
+      "mana_cost": "{X}{R}{R}",
+      "type_line": "Sorcery",
+      "oracle_text": "Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers. If X is 6 or more, Shatterskull Smashing deals twice X damage divided as you choose among them instead.",
+      "colors": [
+       "R"
+      ],
+      "artist": "Adam Paquette",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/sbm1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/sbm1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/sbm1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/sbm1.png"
+      }
+     },
+     {
+      "object": "card_face",
+      "name": "Shatterskull, the Hammer Pass",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "As Shatterskull, the Hammer Pass enters the battlefield, you may pay 3 life. If you don't, it enters the battlefield tapped.\n{T}: Add {R}.",
+      "colors": [],
+      "artist": "Adam Paquette",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/sbm2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/sbm2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/sbm2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/sbm2.png"
+      }
+     }
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2020-09-25",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "sbm-fr",
+    "oracle_id": "sbm",
+    "name": "Shatterskull Smashing // Shatterskull, the Hammer Pass",
+    "layout": "modal_dfc",
+    "set": "znr",
+    "collector_number": "161",
+    "type_line": "Sorcery // Land",
+    "colors": [
+     "R"
+    ],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Shatterskull Smashing",
+      "mana_cost": "{X}{R}{R}",
+      "type_line": "Sorcery",
+      "oracle_text": "Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers. If X is 6 or more, Shatterskull Smashing deals twice X damage divided as you choose among them instead.",
+      "colors": [
+       "R"
+      ],
+      "artist": "Adam Paquette",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/sbm1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/sbm1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/sbm1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/sbm1.png"
+      },
+      "printed_name": "Fracassement du Brise-crâne",
+      "printed_type_line": "Rituel",
+      "printed_text": "Le Fracassement du Brise-crâne inflige X blessures réparties comme vous le désirez entre jusqu'à deux créatures et/ou planeswalkers ciblés. Si X est supérieur ou égal à 6, le Fracassement du Brise-crâne inflige à la place deux fois X blessures réparties comme vous le désirez entre eux."
+     },
+     {
+      "object": "card_face",
+      "name": "Shatterskull, the Hammer Pass",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "As Shatterskull, the Hammer Pass enters the battlefield, you may pay 3 life. If you don't, it enters the battlefield tapped.\n{T}: Add {R}.",
+      "colors": [],
+      "artist": "Adam Paquette",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/sbm2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/sbm2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/sbm2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/sbm2.png"
+      },
+      "printed_name": "Brise-crâne, le col du Marteau",
+      "printed_type_line": "Terrain",
+      "printed_text": "Au moment où Brise-crâne, le col du Marteau arrive sur le champ de bataille, vous pouvez payer 3 points de vie. Si vous ne le faites pas, il arrive sur le champ de bataille engagé.\n{T} : Ajoutez {R}."
+     }
+    ]
+   }
+  ]
+ },
+ "Delver of Secrets": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2021-09-24",
+    "keywords": [],
+    "rarity": "uncommon",
+    "id": "dos-en",
+    "oracle_id": "dos",
+    "name": "Delver of Secrets // Insectile Aberration",
+    "layout": "transform",
+    "set": "mid",
+    "collector_number": "47",
+    "type_line": "Creature — Human Wizard // Creature — Human Insect",
+    "colors": [
+     "U"
+    ],
+    "frame_effects": [
+     "sunmoondfc"
+    ],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Delver of Secrets",
+      "mana_cost": "{U}",
+      "type_line": "Creature — Human Wizard",
+      "oracle_text": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If an instant or sorcery card is revealed this way, transform Delver of Secrets.",
+      "power": "1",
+      "toughness": "1",
+      "colors": [
+       "U"
+      ],
+      "artist": "Matt Stewart",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/dos1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/dos1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/dos1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/dos1.png"
+      }
+     },
+     {
+      "object": "card_face",
+      "name": "Insectile Aberration",
+      "mana_cost": "",
+      "type_line": "Creature — Human Insect",
+      "oracle_text": "Flying",
+      "power": "3",
+      "toughness": "2",
+      "colors": [
+       "U"
+      ],
+      "artist": "Matt Stewart",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/dos2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/dos2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/dos2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/dos2.png"
+      }
+     }
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2021-09-24",
+    "keywords": [],
+    "rarity": "uncommon",
+    "id": "dos-fr",
+    "oracle_id": "dos",
+    "name": "Delver of Secrets // Insectile Aberration",
+    "layout": "transform",
+    "set": "mid",
+    "collector_number": "47",
+    "type_line": "Creature — Human Wizard // Creature — Human Insect",
+    "colors": [
+     "U"
+    ],
+    "frame_effects": [
+     "sunmoondfc"
+    ],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Delver of Secrets",
+      "mana_cost": "{U}",
+      "type_line": "Creature — Human Wizard",
+      "oracle_text": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If an instant or sorcery card is revealed this way, transform Delver of Secrets.",
+      "power": "1",
+      "toughness": "1",
+      "colors": [
+       "U"
+      ],
+      "artist": "Matt Stewart",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/dos1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/dos1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/dos1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/dos1.png"
+      },
+      "printed_name": "Fouineur des secrets",
+      "printed_type_line": "Créature — humain et sorcier",
+      "printed_text": "Au début de votre entretien, regardez la carte du dessus de votre bibliothèque. Vous pouvez révéler cette carte. Si une carte d'éphémère ou de rituel est révélée de cette manière, transformez le Fouineur des secrets."
+     },
+     {
+      "object": "card_face",
+      "name": "Insectile Aberration",
+      "mana_cost": "",
+      "type_line": "Creature — Human Insect",
+      "oracle_text": "Flying",
+      "power": "3",
+      "toughness": "2",
+      "colors": [
+       "U"
+      ],
+      "artist": "Matt Stewart",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/dos2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/dos2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/dos2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/dos2.png"
+      },
+      "printed_name": "Aberration insectoïde",
+      "printed_type_line": "Créature — humain et insecte",
+      "printed_text": "Vol"
+     }
+    ]
+   }
+  ]
+ },
+ "Ragavan, Nimble Pilferer": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2021-06-18",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "rag-en",
+    "oracle_id": "rag",
+    "name": "Ragavan, Nimble Pilferer",
+    "layout": "normal",
+    "set": "mh2",
+    "collector_number": "138",
+    "mana_cost": "{R}",
+    "type_line": "Legendary Creature — Monkey Pirate",
+    "colors": [
+     "R"
+    ],
+    "power": "2",
+    "toughness": "1",
+    "artist": "Simon Dominic",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/rag.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/rag.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/rag.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/rag.png"
+    },
+    "oracle_text": "Whenever Ragavan, Nimble Pilferer deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.\nDash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)"
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2021-06-18",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "rag-fr",
+    "oracle_id": "rag",
+    "name": "Ragavan, Nimble Pilferer",
+    "layout": "normal",
+    "set": "mh2",
+    "collector_number": "138",
+    "mana_cost": "{R}",
+    "type_line": "Legendary Creature — Monkey Pirate",
+    "colors": [
+     "R"
+    ],
+    "power": "2",
+    "toughness": "1",
+    "artist": "Simon Dominic",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/rag.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/rag.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/rag.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/rag.png"
+    },
+    "oracle_text": "Whenever Ragavan, Nimble Pilferer deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.\nDash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+    "printed_name": "Ragavan, chapardeur agile",
+    "printed_type_line": "Créature légendaire — singe et pirate",
+    "printed_text": "À chaque fois que Ragavan, chapardeur agile inflige des blessures de combat à un joueur, créez un jeton Trésor et exilez la carte du dessus de la bibliothèque de ce joueur. Jusqu'à la fin du tour, vous pouvez lancer cette carte.\nRuée {1}{R} (Vous pouvez lancer ce sort pour son coût de ruée. Si vous faites ainsi, il acquiert la célérité et il est renvoyé du champ de bataille dans la main de son propriétaire au début de la prochaine étape de fin.)"
+   }
+  ]
+ },
+ "Temple of Triumph": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2019-07-12",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "tmp-en",
+    "oracle_id": "tmp",
+    "name": "Temple of Triumph",
+    "layout": "normal",
+    "set": "m20",
+    "collector_number": "257",
+    "mana_cost": "",
+    "type_line": "Land",
+    "colors": [],
+    "artist": "Noah Bradley",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/tmp.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/tmp.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/tmp.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/tmp.png"
+    },
+    "oracle_text": "Temple of Triumph enters the battlefield tapped.\nWhen Temple of Triumph enters the battlefield, scry 1.\n{T}: Add {R} or {W}."
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2019-07-12",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "tmp-fr",
+    "oracle_id": "tmp",
+    "name": "Temple of Triumph",
+    "layout": "normal",
+    "set": "m20",
+    "collector_number": "257",
+    "mana_cost": "",
+    "type_line": "Land",
+    "colors": [],
+    "artist": "Noah Bradley",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/tmp.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/tmp.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/tmp.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/tmp.png"
+    },
+    "oracle_text": "Temple of Triumph enters the battlefield tapped.\nWhen Temple of Triumph enters the battlefield, scry 1.\n{T}: Add {R} or {W}.",
+    "printed_name": "Temple du triomphe",
+    "printed_type_line": "Terrain",
+    "printed_text": "Le Temple du triomphe arrive sur le champ de bataille engagé.\nQuand le Temple du triomphe arrive sur le champ de bataille, regard 1.\n{T} : Ajoutez {R} ou {W}."
+   }
+  ]
+ },
+ "Bloodstained Mire": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "borderless",
+    "released_at": "2024-06-14",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "bsm-en",
+    "oracle_id": "bsm",
+    "name": "Bloodstained Mire",
+    "layout": "normal",
+    "set": "mh3",
+    "collector_number": "352",
+    "frame_effects": [
+     "inverted"
+    ],
+    "mana_cost": "",
+    "type_line": "Land",
+    "colors": [],
+    "artist": "Sean Vo",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/bsm.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/bsm.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/bsm.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/bsm.png"
+    },
+    "oracle_text": "{T}, Pay 1 life, Sacrifice Bloodstained Mire: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle."
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "borderless",
+    "released_at": "2024-06-14",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "bsm-fr",
+    "oracle_id": "bsm",
+    "name": "Bloodstained Mire",
+    "layout": "normal",
+    "set": "mh3",
+    "collector_number": "352",
+    "frame_effects": [
+     "inverted"
+    ],
+    "mana_cost": "",
+    "type_line": "Land",
+    "colors": [],
+    "artist": "Sean Vo",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/bsm.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/bsm.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/bsm.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/bsm.png"
+    },
+    "oracle_text": "{T}, Pay 1 life, Sacrifice Bloodstained Mire: Search your library for a Swamp or Mountain card, put it onto the battlefield, then shuffle.",
+    "printed_name": "Fondrière sanguinolente",
+    "printed_type_line": "Terrain",
+    "printed_text": "{T}, payez 1 point de vie, sacrifiez la Fondrière sanguinolente : Cherchez dans votre bibliothèque une carte de marais ou de montagne, mettez-la sur le champ de bataille, puis mélangez."
+   }
+  ]
+ },
+ "Blightstep Pathway": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "borderless",
+    "released_at": "2023-03-01",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "blp-en",
+    "oracle_id": "blp",
+    "name": "Blightstep Pathway // Searstep Pathway",
+    "layout": "modal_dfc",
+    "set": "slu",
+    "collector_number": "12",
+    "type_line": "Land // Land",
+    "colors": [],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Blightstep Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {B}.",
+      "flavor_text": "The waters smell oddly sweet.",
+      "colors": [],
+      "artist": "Sam Burley",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/blp1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/blp1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/blp1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/blp1.png"
+      }
+     },
+     {
+      "object": "card_face",
+      "name": "Searstep Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {R}.",
+      "colors": [],
+      "artist": "Sam Burley",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/blp2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/blp2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/blp2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/blp2.png"
+      }
+     }
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-03-01",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "blp-fr",
+    "oracle_id": "blp",
+    "name": "Blightstep Pathway // Searstep Pathway",
+    "layout": "modal_dfc",
+    "set": "khm",
+    "collector_number": "252",
+    "type_line": "Land // Land",
+    "colors": [],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Blightstep Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {B}.",
+      "flavor_text": "« Les eaux ont une odeur étrangement sucrée. »",
+      "colors": [],
+      "artist": "Sam Burley",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/blp1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/blp1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/blp1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/blp1.png"
+      },
+      "printed_name": "Passage de Marchepeste",
+      "printed_type_line": "Terrain",
+      "printed_text": "{T} : Ajoutez {B}.\nTerrain\n{T} : Ajoutez {R}."
+     },
+     {
+      "object": "card_face",
+      "name": "Searstep Pathway",
+      "mana_cost": "",
+      "type_line": "Land",
+      "oracle_text": "{T}: Add {R}.",
+      "colors": [],
+      "artist": "Sam Burley",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/blp2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/blp2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/blp2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/blp2.png"
+      },
+      "printed_name": "Passage de Marchebrûle",
+      "printed_type_line": "Terrain",
+      "printed_text": "{T} : Ajoutez {R}.\nTerrain\n{T} : Ajoutez {B}."
+     }
+    ]
+   }
+  ]
+ },
+ "Chandra, Hope's Beacon": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-04-21",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "chb-en",
+    "oracle_id": "chb",
+    "name": "Chandra, Hope's Beacon",
+    "layout": "normal",
+    "set": "mom",
+    "collector_number": "134",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Legendary Planeswalker — Chandra",
+    "colors": [
+     "R"
+    ],
+    "loyalty": "5",
+    "artist": "Kieran Yanner",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/chb.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/chb.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/chb.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/chb.png"
+    },
+    "oracle_text": "Whenever you cast an instant or sorcery spell, copy it. You may choose new targets for the copy. This ability triggers only once each turn.\n+2: Add two mana in any combination of colors.\n+1: Exile the top five cards of your library. Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.\n−X: Chandra, Hope's Beacon deals X damage to each of up to two targets."
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-04-21",
+    "keywords": [],
+    "rarity": "mythic",
+    "id": "chb-fr",
+    "oracle_id": "chb",
+    "name": "Chandra, Hope's Beacon",
+    "layout": "normal",
+    "set": "mom",
+    "collector_number": "134",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Legendary Planeswalker — Chandra",
+    "colors": [
+     "R"
+    ],
+    "loyalty": "5",
+    "artist": "Kieran Yanner",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/chb.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/chb.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/chb.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/chb.png"
+    },
+    "oracle_text": "Whenever you cast an instant or sorcery spell, copy it. You may choose new targets for the copy. This ability triggers only once each turn.\n+2: Add two mana in any combination of colors.\n+1: Exile the top five cards of your library. Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.\n−X: Chandra, Hope's Beacon deals X damage to each of up to two targets.",
+    "printed_name": "Chandra, balise d'espoir",
+    "printed_type_line": "Planeswalker légendaire : Chandra",
+    "printed_text": "À chaque fois que vous lancez un sort d'éphémère ou de rituel, copiez-le. Vous pouvez choisir de nouvelles cibles pour la copie. Cette capacité ne se déclenche qu'une seule fois par tour.\n+2 : Ajoutez deux manas de la combinaison de mana coloré de votre choix.\n+1 : Exilez les cinq cartes du dessus de votre bibliothèque. Jusqu'à la fin de votre prochain tour, vous pouvez lancer un sort d'éphémère ou de rituel parmi ces cartes exilées.\n−X : Chandra, balise d'espoir inflige X blessures à chacune de jusqu'à deux cibles."
+   }
+  ]
+ },
+ "Urza's Saga": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2021-06-18",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "urs-en",
+    "oracle_id": "urs",
+    "name": "Urza's Saga",
+    "layout": "normal",
+    "set": "mh2",
+    "collector_number": "259",
+    "mana_cost": "",
+    "type_line": "Enchantment Land — Urza's Saga",
+    "colors": [],
+    "artist": "Titus Lunter",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/urs.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/urs.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/urs.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/urs.png"
+    },
+    "oracle_text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Urza's Saga gains \"{T}: Add {C}.\"\nII — Urza's Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This creature gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle."
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2021-06-18",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "urs-fr",
+    "oracle_id": "urs",
+    "name": "Urza's Saga",
+    "layout": "normal",
+    "set": "mh2",
+    "collector_number": "259",
+    "mana_cost": "",
+    "type_line": "Enchantment Land — Urza's Saga",
+    "colors": [],
+    "artist": "Titus Lunter",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/urs.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/urs.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/urs.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/urs.png"
+    },
+    "oracle_text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Urza's Saga gains \"{T}: Add {C}.\"\nII — Urza's Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This creature gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.",
+    "printed_name": "Épopée d'Urza",
+    "printed_type_line": "Terrain-enchantement : Épopée d'Urza",
+    "printed_text": "(Au moment où cette saga arrive sur le champ de bataille et après votre étape de pioche, ajoutez un marqueur « sapience ». Sacrifiez-la après III.)\nI — L'Épopée d'Urza acquiert « {T} : Ajoutez {C}. »\nII — L'Épopée d'Urza acquiert « {2}, {T} : Créez un jeton de créature-artefact 0/0 incolore Construct avec \"Cette créature gagne +1/+1 pour chaque artefact que vous contrôlez.\" »\nIII — Cherchez dans votre bibliothèque une carte d'artefact avec un coût de mana de {0} ou {1}, mettez-la sur le champ de bataille, puis mélangez."
+   }
+  ]
+ },
+ "Invasion of Ikoria": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-04-21",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "iko-en",
+    "oracle_id": "iko",
+    "name": "Invasion of Ikoria // Zilortha, Apex of Ikoria",
+    "layout": "transform",
+    "set": "mom",
+    "collector_number": "190",
+    "type_line": "Battle — Siege // Legendary Creature — Dinosaur",
+    "colors": [
+     "G"
+    ],
+    "frame_effects": [],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Invasion of Ikoria",
+      "mana_cost": "{X}{G}{G}",
+      "type_line": "Battle — Siege",
+      "defense": "6",
+      "oracle_text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen Invasion of Ikoria enters the battlefield, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle.",
+      "colors": [
+       "G"
+      ],
+      "artist": "Antonio José Manzanedo",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/iko1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/iko1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/iko1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/iko1.png"
+      }
+     },
+     {
+      "object": "card_face",
+      "name": "Zilortha, Apex of Ikoria",
+      "mana_cost": "",
+      "type_line": "Legendary Creature — Dinosaur",
+      "oracle_text": "Reach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.",
+      "power": "8",
+      "toughness": "8",
+      "colors": [
+       "G"
+      ],
+      "artist": "Antonio José Manzanedo",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/iko2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/iko2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/iko2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/iko2.png"
+      }
+     }
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-04-21",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "iko-fr",
+    "oracle_id": "iko",
+    "name": "Invasion of Ikoria // Zilortha, Apex of Ikoria",
+    "layout": "transform",
+    "set": "mom",
+    "collector_number": "190",
+    "type_line": "Battle — Siege // Legendary Creature — Dinosaur",
+    "colors": [
+     "G"
+    ],
+    "frame_effects": [],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Invasion of Ikoria",
+      "mana_cost": "{X}{G}{G}",
+      "type_line": "Battle — Siege",
+      "defense": "6",
+      "oracle_text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen Invasion of Ikoria enters the battlefield, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle.",
+      "colors": [
+       "G"
+      ],
+      "artist": "Antonio José Manzanedo",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/iko1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/iko1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/iko1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/iko1.png"
+      },
+      "printed_name": "Invasion d'Ikoria",
+      "printed_type_line": "Bataille — siège",
+      "printed_text": "(Au moment où un siège arrive sur le champ de bataille, choisissez un adversaire pour le protéger. Vous et d'autres pouvez l'attaquer. Quand il est vaincu, exilez-le, puis lancez-le transformé.)\nQuand l'Invasion d'Ikoria arrive sur le champ de bataille, cherchez dans votre bibliothèque et/ou votre cimetière une carte de créature non-Humain avec une valeur de mana inférieure ou égale à X et mettez-la sur le champ de bataille. Si vous cherchez dans votre bibliothèque de cette manière, mélangez."
+     },
+     {
+      "object": "card_face",
+      "name": "Zilortha, Apex of Ikoria",
+      "mana_cost": "",
+      "type_line": "Legendary Creature — Dinosaur",
+      "oracle_text": "Reach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.",
+      "power": "8",
+      "toughness": "8",
+      "colors": [
+       "G"
+      ],
+      "artist": "Antonio José Manzanedo",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/iko2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/iko2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/iko2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/iko2.png"
+      },
+      "printed_name": "Zilortha, zénith d'Ikoria",
+      "printed_type_line": "Créature légendaire — dinosaure",
+      "printed_text": "Portée\nPour chaque créature non-Humain que vous contrôlez, vous pouvez faire que cette créature inflige ses blessures de combat comme si elle n'était pas bloquée."
+     }
+    ]
+   }
+  ]
+ },
+ "Wear": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2013-05-03",
+    "keywords": [
+     "Fuse"
+    ],
+    "rarity": "uncommon",
+    "id": "wt-en",
+    "oracle_id": "wt",
+    "name": "Wear // Tear",
+    "layout": "split",
+    "set": "dgm",
+    "collector_number": "135",
+    "mana_cost": "{1}{R} // {W}",
+    "type_line": "Instant // Instant",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/wt.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/wt.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/wt.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/wt.png"
+    },
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Wear",
+      "mana_cost": "{1}{R}",
+      "type_line": "Instant",
+      "oracle_text": "Destroy target artifact.\nFuse (You may cast one or both halves of this card from your hand.)",
+      "artist": "Ryan Pancoast"
+     },
+     {
+      "object": "card_face",
+      "name": "Tear",
+      "mana_cost": "{W}",
+      "type_line": "Instant",
+      "oracle_text": "Destroy target enchantment.\nFuse (You may cast one or both halves of this card from your hand.)",
+      "artist": "Ryan Pancoast"
+     }
+    ]
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2013-05-03",
+    "keywords": [
+     "Fuse"
+    ],
+    "rarity": "uncommon",
+    "id": "wt-fr",
+    "oracle_id": "wt",
+    "name": "Wear // Tear",
+    "layout": "split",
+    "set": "dgm",
+    "collector_number": "135",
+    "mana_cost": "{1}{R} // {W}",
+    "type_line": "Instant // Instant",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/wt.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/wt.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/wt.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/wt.png"
+    },
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Wear",
+      "mana_cost": "{1}{R}",
+      "type_line": "Instant",
+      "oracle_text": "Destroy target artifact.\nFuse (You may cast one or both halves of this card from your hand.)",
+      "artist": "Ryan Pancoast",
+      "printed_type_line": "Éphémère",
+      "printed_text": "Détruisez un artefact ciblé.\nFusion (Vous pouvez lancer une ou deux moitiés de cette carte depuis votre main.)"
+     },
+     {
+      "object": "card_face",
+      "name": "Tear",
+      "mana_cost": "{W}",
+      "type_line": "Instant",
+      "oracle_text": "Destroy target enchantment.\nFuse (You may cast one or both halves of this card from your hand.)",
+      "artist": "Ryan Pancoast",
+      "printed_type_line": "Éphémère",
+      "printed_text": "Détruisez un enchantement ciblé.\nFusion (Vous pouvez lancer une ou deux moitiés de cette carte depuis votre main.)"
+     }
+    ]
+   },
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2013-05-03",
+    "keywords": [
+     "Fuse"
+    ],
+    "rarity": "uncommon",
+    "id": "wt-fr2",
+    "oracle_id": "wt",
+    "name": "Wear // Tear",
+    "layout": "split",
+    "set": "cmr",
+    "collector_number": "456",
+    "mana_cost": "{1}{R} // {W}",
+    "type_line": "Instant // Instant",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/wt.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/wt.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/wt.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/wt.png"
+    },
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Wear",
+      "mana_cost": "{1}{R}",
+      "type_line": "Instant",
+      "oracle_text": "Destroy target artifact.\nFuse (You may cast one or both halves of this card from your hand.)",
+      "artist": "Ryan Pancoast",
+      "printed_type_line": "Éphémère",
+      "printed_text": "Détruisez un artefact ciblé.\nFusion (Vous pouvez lancer une ou deux moitiés de cette carte depuis votre main.)",
+      "printed_name": "Usure"
+     },
+     {
+      "object": "card_face",
+      "name": "Tear",
+      "mana_cost": "{W}",
+      "type_line": "Instant",
+      "oracle_text": "Destroy target enchantment.\nFuse (You may cast one or both halves of this card from your hand.)",
+      "artist": "Ryan Pancoast",
+      "printed_type_line": "Éphémère",
+      "printed_text": "Détruisez un enchantement ciblé.\nFusion (Vous pouvez lancer une ou deux moitiés de cette carte depuis votre main.)",
+      "printed_name": "Déchiqueture"
+     }
+    ],
+    "printed_name": "Usure // Déchiqueture"
+   }
+  ]
+ },
+ "Arcbound Ravager": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2003",
+    "border_color": "black",
+    "released_at": "2004-02-06",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "arc-en",
+    "oracle_id": "arc",
+    "name": "Arcbound Ravager",
+    "layout": "normal",
+    "set": "dst",
+    "collector_number": "100",
+    "mana_cost": "{2}",
+    "type_line": "Artifact Creature — Beast",
+    "colors": [],
+    "power": "0",
+    "toughness": "0",
+    "artist": "Carl Critchlow",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/arc.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/arc.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/arc.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/arc.png"
+    },
+    "oracle_text": "Sacrifice an artifact: Put a +1/+1 counter on Arcbound Ravager.\nModular 1"
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2003",
+    "border_color": "black",
+    "released_at": "2004-02-06",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "arc-fr",
+    "oracle_id": "arc",
+    "name": "Arcbound Ravager",
+    "layout": "normal",
+    "set": "dst",
+    "collector_number": "100",
+    "mana_cost": "{2}",
+    "type_line": "Artifact Creature — Beast",
+    "colors": [],
+    "power": "0",
+    "toughness": "0",
+    "artist": "Carl Critchlow",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/arc.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/arc.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/arc.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/arc.png"
+    },
+    "oracle_text": "Sacrifice an artifact: Put a +1/+1 counter on Arcbound Ravager.\nModular 1",
+    "printed_name": "Ravageur de l'arclien"
+   },
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2003",
+    "border_color": "black",
+    "released_at": "2004-02-06",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "arc-fr2",
+    "oracle_id": "arc",
+    "name": "Arcbound Ravager",
+    "layout": "normal",
+    "set": "mma",
+    "collector_number": "196",
+    "mana_cost": "{2}",
+    "type_line": "Artifact Creature — Beast",
+    "colors": [],
+    "power": "0",
+    "toughness": "0",
+    "artist": "Carl Critchlow",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/arc.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/arc.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/arc.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/arc.png"
+    },
+    "oracle_text": "Sacrifice an artifact: Put a +1/+1 counter on Arcbound Ravager.\nModular 1",
+    "printed_name": "Ravageur de l'arclien",
+    "printed_type_line": "Créature-artefact : bête",
+    "printed_text": "Sacrifiez un artefact : Mettez un marqueur +1/+1 sur le Ravageur de l'arclien.\nModulaire 1 (Ce permanent arrive sur le champ de bataille avec un marqueur +1/+1 sur lui. Quand il meurt, vous pouvez mettre ses marqueurs +1/+1 sur une créature-artefact ciblée.)"
+   }
+  ]
+ },
+ "Loki, God of Lies": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2026-06-26",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "lok-en",
+    "oracle_id": "lok",
+    "name": "Loki, God of Lies",
+    "layout": "normal",
+    "set": "msh",
+    "collector_number": "65",
+    "mana_cost": "{1}{U}",
+    "type_line": "Legendary Creature — God Sorcerer Villain",
+    "colors": [
+     "U"
+    ],
+    "power": "2",
+    "toughness": "1",
+    "artist": "Vilhelmas Banys",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/lok.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/lok.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/lok.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/lok.png"
+    },
+    "oracle_text": "Whenever a player or permanent becomes the target of an ability you control, draw a card. This ability triggers only once each turn.",
+    "flavor_text": "\"Foolish heroes. Loki can give you a turn for a turn, and more.\""
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2026-06-26",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "lok-fr",
+    "oracle_id": "lok",
+    "name": "Loki, God of Lies",
+    "layout": "normal",
+    "set": "msh",
+    "collector_number": "65",
+    "mana_cost": "{1}{U}",
+    "type_line": "Legendary Creature — God Sorcerer Villain",
+    "colors": [
+     "U"
+    ],
+    "power": "2",
+    "toughness": "1",
+    "artist": "Vilhelmas Banys",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/lok.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/lok.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/lok.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/lok.png"
+    },
+    "oracle_text": "Whenever a player or permanent becomes the target of an ability you control, draw a card. This ability triggers only once each turn.",
+    "flavor_text": "« Stupides héros. Loki peut vous rendre tour pour tour, et <i>même</i> davantage. »",
+    "printed_name": "Loki, dieu de la Tromperie",
+    "printed_text": "À chaque fois qu'un joueur ou qu'un permanent devient la cible d'une capacité que vous contrôlez, piochez une carte. Cette capacité ne se déclenche qu'une seule fois par tour."
+   }
+  ]
+ },
+ "Emry, Lurker of the Loch": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2019-10-04",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "emr-en",
+    "oracle_id": "emr",
+    "name": "Emry, Lurker of the Loch",
+    "layout": "normal",
+    "set": "msh",
+    "collector_number": "342",
+    "mana_cost": "{2}{U}",
+    "type_line": "Legendary Creature — Merfolk Wizard",
+    "colors": [
+     "U"
+    ],
+    "power": "1",
+    "toughness": "2",
+    "artist": "Livia Prima",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/emr.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/emr.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/emr.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/emr.png"
+    },
+    "oracle_text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)"
+   }
+  ],
+  "fr": [
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2019-10-04",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "emr-fr",
+    "oracle_id": "emr",
+    "name": "Emry, Lurker of the Loch",
+    "layout": "normal",
+    "set": "msh",
+    "collector_number": "342",
+    "mana_cost": "{2}{U}",
+    "type_line": "Legendary Creature — Merfolk Wizard",
+    "colors": [
+     "U"
+    ],
+    "power": "1",
+    "toughness": "2",
+    "artist": "Livia Prima",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/emr.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/emr.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/emr.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/emr.png"
+    },
+    "oracle_text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)",
+    "printed_name": "Emry, guetteuse du loch",
+    "printed_type_line": "Créature légendaire : ondin et sorcier",
+    "printed_text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)"
+   },
+   {
+    "object": "card",
+    "lang": "fr",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2019-10-04",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "emr-fr2",
+    "oracle_id": "emr",
+    "name": "Emry, Lurker of the Loch",
+    "layout": "normal",
+    "set": "msh",
+    "collector_number": "46",
+    "mana_cost": "{2}{U}",
+    "type_line": "Legendary Creature — Merfolk Wizard",
+    "colors": [
+     "U"
+    ],
+    "power": "1",
+    "toughness": "2",
+    "artist": "Livia Prima",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/emr.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/emr.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/emr.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/emr.png"
+    },
+    "oracle_text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nWhen Emry enters, mill four cards.\n{T}: Choose target artifact card in your graveyard. You may cast that card this turn. (You still pay its costs. Timing rules still apply.)",
+    "printed_name": "Emry, guetteuse du loch",
+    "printed_type_line": "Créature légendaire : ondin et sorcier",
+    "printed_text": "Affinité pour les artefacts (Ce sort coûte {1} de moins à lancer pour chaque artefact que vous contrôlez.)\nQuand Emry, guetteuse du loch arrive sur le champ de bataille, mettez les quatre cartes du dessus de votre bibliothèque dans votre cimetière.\n{T} : Choisissez une carte d'artefact ciblée dans votre cimetière. Vous pouvez lancer cette carte ce tour-ci."
+   }
+  ]
+ },
+ "Rhino": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-09-08",
+    "keywords": [],
+    "rarity": "common",
+    "id": "rhi-en",
+    "oracle_id": "rhi",
+    "name": "Rhino",
+    "layout": "token",
+    "set": "trvr",
+    "collector_number": "11",
+    "mana_cost": "",
+    "type_line": "Token Creature — Rhino",
+    "colors": [
+     "G"
+    ],
+    "power": "4",
+    "toughness": "4",
+    "artist": "Aaron Miller",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/rhi.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/rhi.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/rhi.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/rhi.png"
+    },
+    "oracle_text": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)"
+   }
+  ],
+  "fr": []
+ },
+ "Treasure": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-09-08",
+    "keywords": [],
+    "rarity": "common",
+    "id": "tre-en",
+    "oracle_id": "tre",
+    "name": "Treasure",
+    "layout": "token",
+    "set": "tmh3",
+    "collector_number": "5",
+    "mana_cost": "",
+    "type_line": "Token Artifact — Treasure",
+    "colors": [],
+    "artist": "Test",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/tre.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/tre.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/tre.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/tre.png"
+    },
+    "oracle_text": "{T}, Sacrifice this token: Add one mana of any color."
+   }
+  ],
+  "fr": []
+ },
+ "Human Soldier": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-09-08",
+    "keywords": [],
+    "rarity": "common",
+    "id": "hus-en",
+    "oracle_id": "hus",
+    "name": "Human Soldier",
+    "layout": "token",
+    "set": "tmid",
+    "collector_number": "3",
+    "mana_cost": "",
+    "type_line": "Token Creature — Human Soldier",
+    "colors": [
+     "W"
+    ],
+    "power": "1",
+    "toughness": "1",
+    "artist": "Test",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/hus.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/hus.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/hus.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/hus.png"
+    },
+    "oracle_text": ""
+   }
+  ],
+  "fr": []
+ },
+ "Goblin // Clue": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-09-08",
+    "keywords": [],
+    "rarity": "common",
+    "id": "dft-en",
+    "oracle_id": "dft",
+    "name": "Goblin // Clue",
+    "layout": "double_faced_token",
+    "set": "tcmm",
+    "collector_number": "7",
+    "type_line": "Token Creature — Goblin // Token Artifact — Clue",
+    "colors": [
+     "R"
+    ],
+    "card_faces": [
+     {
+      "object": "card_face",
+      "name": "Goblin",
+      "mana_cost": "",
+      "type_line": "Token Creature — Goblin",
+      "oracle_text": "",
+      "colors": [
+       "R"
+      ],
+      "artist": "Test",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/df1.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/df1.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/df1.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/df1.png"
+      },
+      "power": "1",
+      "toughness": "1"
+     },
+     {
+      "object": "card_face",
+      "name": "Clue",
+      "mana_cost": "",
+      "type_line": "Token Artifact — Clue",
+      "oracle_text": "{2}, Sacrifice this token: Draw a card.",
+      "colors": [],
+      "artist": "Test",
+      "image_uris": {
+       "art_crop": "https://cards.scryfall.io/art_crop/front/t/df2.jpg",
+       "small": "https://cards.scryfall.io/small/front/t/df2.jpg",
+       "normal": "https://cards.scryfall.io/normal/front/t/df2.jpg",
+       "png": "https://cards.scryfall.io/png/front/t/df2.png"
+      }
+     }
+    ]
+   }
+  ],
+  "fr": []
+ },
+ "Lantern Archivist": {
+  "en": [
+   {
+    "object": "card",
+    "lang": "en",
+    "frame": "2015",
+    "border_color": "black",
+    "released_at": "2023-09-08",
+    "keywords": [],
+    "rarity": "rare",
+    "id": "lan-en",
+    "oracle_id": "lan",
+    "name": "Lantern Archivist",
+    "layout": "normal",
+    "set": "sld",
+    "collector_number": "9001",
+    "mana_cost": "{1}{U}",
+    "type_line": "Creature — Human Wizard",
+    "colors": [
+     "U"
+    ],
+    "power": "2",
+    "toughness": "1",
+    "artist": "Test",
+    "image_uris": {
+     "art_crop": "https://cards.scryfall.io/art_crop/front/t/lan.jpg",
+     "small": "https://cards.scryfall.io/small/front/t/lan.jpg",
+     "normal": "https://cards.scryfall.io/normal/front/t/lan.jpg",
+     "png": "https://cards.scryfall.io/png/front/t/lan.png"
+    },
+    "flavor_text": "Every page remembers.",
+    "oracle_text": "When Lantern Archivist enters, look at the top three cards of your library, then put them back in any order.\n{T}: Draw a card. Activate only once each turn."
+   }
+  ],
+  "fr": []
+ }
+}
