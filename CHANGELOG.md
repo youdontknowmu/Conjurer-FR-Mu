@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+- **Liste et retouches conservées** : la liste, les tailles, positions, cadrages et textes corrigés sont gardés d'une carte
+  à l'autre et après fermeture. *Refaire* repart de zéro. Enregistrer à nouveau une carte remplace son fichier.
+- **Préparer toute la liste** : les cartes sont reconstruites à la suite et celles à regarder de près passent en orange, avec la
+  raison au survol. Rien n'est enregistré sans un clic sur *Enregistrer*.
+- **Traduire avec Claude** : pour les textes absents en français chez Scryfall, une demande à copier dans Claude et sa réponse
+  à recoller (une ou plusieurs cartes à la fois). Symboles et nombres sont comparés au texte anglais. Traductions réutilisées ensuite.
+- **Cartes jamais imprimées en français** : reconstruites au lieu d'afficher une erreur.
+- **Jetons et emblèmes** : `jeton Trésor`, `t:rhino`, `tMH3 5` ; cadres de jeton (avec ou sans texte, borderless, recto verso),
+  noms, types, mots-clés et textes courants traduits.
+- Correction : une carte normale ouverte juste après une carte split s'arrêtait sur une erreur.
+- Tests automatiques sur les cartes pièges (`npm test`).
+
 ## 1.0.7
 - Force/endurance : le cadre descend avec le texte (automatique et flèches « Position F/E »).
 - Texte de règles : quand Scryfall range le texte anglais dans une impression française (Emry, guetteuse du loch…), le texte français est pris sur une autre impression française ; s'il n'existe nulle part, une note le signale.

@@ -1,0 +1,34 @@
+name: Tests
+
+# Rebuilds the tricky cards (split, saga, planeswalker, tokens...) with Card Conjurer in a browser
+on:
+  push:
+    branches: [ "**" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run test:unit
+      - run: npm run test:cards
+        env:
+          KEEP: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cartes
+          path: test-results/

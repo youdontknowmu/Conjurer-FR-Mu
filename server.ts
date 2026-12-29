@@ -110,6 +110,25 @@ const saveHandler = (req: express.Request, res: express.Response) => {
 };
 app.post('/api/save', saveHandler);
 
+// ---------------------------------------------------------------- the user's work (list + changes, translations)
+
+const STORES = new Set(['session', 'translations']);
+app.get('/api/store/:name', (req, res) => {
+  if (!STORES.has(req.params.name)) return res.status(404).end();
+  const file = path.join(DATA_DIR, `${req.params.name}.json`);
+  try { res.json(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { res.json(null); }
+});
+app.put('/api/store/:name', (req, res) => {
+  if (!STORES.has(req.params.name)) return res.status(404).end();
+  const file = path.join(DATA_DIR, `${req.params.name}.json`);
+  try {
+    // written aside then renamed: a crash never leaves half a file
+    fs.writeFileSync(file + '.part', JSON.stringify(req.body));
+    fs.renameSync(file + '.part', file);
+    res.json({ ok: true });
+  } catch (e: any) { res.status(500).json({ error: e?.message || String(e) }); }
+});
+
 // ---------------------------------------------------------------- Scryfall images (same origin)
 
 const IMG_CACHE = path.join(CC_CACHE, '_images');

@@ -14,14 +14,15 @@ export const smallOf = (c: ScryCard): string | undefined => c?.image_uris?.small
 export const normalOf = (c: ScryCard): string | undefined => c?.image_uris?.normal || c?.card_faces?.[0]?.image_uris?.normal;
 
 /** How the card is rebuilt. */
-export type Layout = 'normal' | 'adventure' | 'modal' | 'transform' | 'split' | 'frontOnly';
+export type Layout = 'normal' | 'adventure' | 'modal' | 'transform' | 'split' | 'token' | 'frontOnly';
 export function layoutOf(c: ScryCard): Layout {
   switch (c?.layout) {
     case 'adventure': return 'adventure';
     case 'modal_dfc': return 'modal';
     case 'transform': return 'transform';
     case 'split': return 'split';
-    case 'flip': case 'reversible_card': case 'double_faced_token': return 'frontOnly';
+    case 'token': case 'emblem': case 'double_faced_token': return 'token';
+    case 'flip': case 'reversible_card': return 'frontOnly';
     default: return 'normal';
   }
 }
@@ -30,7 +31,7 @@ export const pngOf = (c: ScryCard, face = 0): string | undefined =>
   c?.card_faces?.[face]?.image_uris?.png || c?.image_uris?.png || c?.card_faces?.[face]?.image_uris?.large;
 /** The French print has its own real scan (not an English placeholder). */
 export const hasRealFrenchScan = (fr: ScryCard) => fr?.lang === 'fr' && fr.image_status !== 'placeholder' && fr.image_status !== 'missing';
-export const isDoubleFaced = (c: ScryCard) => ['modal', 'transform'].includes(layoutOf(c));
+export const isDoubleFaced = (c: ScryCard) => ['modal', 'transform'].includes(layoutOf(c)) || c?.layout === 'double_faced_token';
 
 /** Face i of a card (the card itself when it has no faces). */
 export const faceOf = (c: ScryCard, i: number): ScryCard => {
@@ -53,6 +54,7 @@ const specialOf = (c: ScryCard) =>
 export type Special = 'planeswalker' | 'saga' | 'battle' | 'split' | 'fuse' | null;
 export function specialKind(c: ScryCard, face = 0): Special {
   const layout = layoutOf(c);
+  if (layout === 'token') return null;
   if (layout === 'split') return (c.keywords || []).includes('Fuse') ? 'fuse' : 'split';
   const t = String(faceOf(c, face).type_line || '');
   if (/\bBattle\b/.test(t)) return 'battle';
@@ -68,10 +70,24 @@ const SPECIAL_FRAME: Record<string, FrameChoice> = {
   fuse: { pack: 'Fuse', label: 'Split (fusion)' },
 };
 
+/** Token frame: without a text box when there is no rules text, else a box sized for the text. */
+export function tokenPack(c: ScryCard, face = 0, text?: string): string {
+  if (c.layout === 'emblem') return 'Emblem';
+  const t = String(text ?? faceOf(c, face).oracle_text ?? '').trim();
+  if (!t) return c.border_color === 'borderless' ? 'TokenTextlessBorderless' : 'TokenTextless-1';
+  return t.length > 210 || t.split('\n').length > 4 ? 'TokenTall-1' : 'TokenRegular-1';
+}
+
 /** Card Conjurer auto-frame pack matching a Scryfall print. */
 export function frameFor(c: ScryCard): FrameChoice {
   const effects: string[] = c.frame_effects || [];
   const layout = layoutOf(c);
+  if (layout === 'token') {
+    const pack = tokenPack(c), odd = specialOf(c);
+    const plainBox = c.border_color === 'borderless' && pack !== 'TokenTextlessBorderless';
+    return { pack, label: c.layout === 'emblem' ? 'Emblème' : /Textless/.test(pack) ? 'Jeton sans texte' : 'Jeton',
+      warning: odd || plainBox ? `Cadre ${odd || 'borderless'} non reproduit pour ce jeton : cadre de jeton standard utilisé` : undefined };
+  }
   const kind = specialKind(c);
   if (kind && SPECIAL_FRAME[kind]) {
     const odd = c.border_color === 'borderless' ? 'borderless' : effects.includes('extendedart') ? 'extended art' : specialOf(c);
@@ -236,16 +252,20 @@ const TYPE_FR: Record<string, [string, string]> = { // [noun, adjective]
   Creature: ['Créature', ''], Artifact: ['Artefact', ''], Enchantment: ['Enchantement', ''], Land: ['Terrain', ''],
   Instant: ['Éphémère', ''], Sorcery: ['Rituel', ''], Planeswalker: ['Planeswalker', ''], Battle: ['Bataille', ''],
   Kindred: ['Tribal', ''], Tribal: ['Tribal', ''], Legendary: ['', 'légendaire'], Basic: ['', 'de base'],
-  Snow: ['', 'neigeux'], World: ['', 'du monde'], Token: ['Jeton', ''],
+  Snow: ['', 'neigeux'], World: ['', 'du monde'], Token: ['Jeton', ''], Emblem: ['Emblème', ''], Card: ['Carte', ''],
 };
 export function frenchTypes(typeLine: string): string {
   const [main, sub] = String(typeLine).split(/\s+[\u2014-]\s+/);
-  const words = main.split(/\s+/);
+  const all = main.split(/\s+/);
+  // "Token Creature" -> "Créature-jeton"
+  const token = all.length > 1 && all.includes('Token');
+  const words = token ? all.filter(x => x !== 'Token') : all;
   const nouns = words.filter(w => TYPE_FR[w]?.[0]).map(w => TYPE_FR[w][0]);
   const adjs = words.filter(w => TYPE_FR[w]?.[1]).map(w => TYPE_FR[w][1]);
   const unknown = words.filter(w => !TYPE_FR[w]);
   // "Artifact Creature" -> "Créature-artefact"
   let head = nouns.length === 2 && nouns.includes('Créature') ? `Créature-${nouns.find(n => n !== 'Créature')!.toLowerCase()}` : nouns.join(' ');
+  if (token && head) head += '-jeton';
   head = [head, ...adjs, ...unknown].filter(Boolean).join(' ');
   return sub ? `${head} : ${sub}` : head;
 }
@@ -266,6 +286,18 @@ const frTypoCard = (c: ScryCard): ScryCard => {
 const italicReminders = (t: string) => t.replace(/\([^)]*\)/g, m => `{i}${m}{/i}`);
 
 // ---------------------------------------------------------------- Card Conjurer handle
+
+/** Text box properties the tools can change. */
+const TEXT_FIELDS = ['text', 'fontSize', 'lineSpacing', 'x', 'y', 'width', 'height', '__origY', '__userDy', '__origHeight', '__origWidth', '__origW'];
+interface Place { x: number; y: number; w: number }
+interface Snapshot { text: Record<string, Record<string, any>>; art: Place; symbol: Place }
+/** Manual changes of one face, saved with the list. */
+export interface Edits { text?: Record<string, Record<string, any>>; art?: Place; symbol?: Place }
+/** Only the wording: what is kept when another illustration is chosen. */
+export const wordingOnly = (e?: Edits | null): Edits | undefined => {
+  const text = Object.fromEntries(Object.entries(e?.text || {}).filter(([, d]) => d.text !== undefined).map(([k, d]) => [k, { text: d.text }]));
+  return Object.keys(text).length ? { text } : undefined;
+};
 
 interface FaceText { title: string; mana: string; type: string; rules: string; pt: string }
 
@@ -406,6 +438,11 @@ export class Conjurer {
    *  then the French text replaces the English one. */
   private async buildNormal(en: ScryCard, fr: ScryCard, frame: FrameChoice) {
     const w = this.w;
+    // after a split card (or any frame without these boxes) the auto frame fails before loading its own
+    if (!['title', 'mana', 'type', 'rules', 'pt'].every(k => w.card.text?.[k])) {
+      this.q('#autoFrame').value = 'false';
+      await this.loadPack(frame.pack);
+    }
     this.q('#autoFrame').value = frame.pack;
     w.setAutoFrame();
     await sleep(1500);
@@ -880,9 +917,33 @@ export class Conjurer {
     if (face === 0) this.setTexts({ reminder: other.power !== undefined ? `${other.power}/${other.toughness}` : '' });
   }
 
+  /** Tokens and emblems: Card Conjurer has no auto frame for them, the layers are set here. */
+  private async buildToken(en: ScryCard, fr: ScryCard, face: number) {
+    const me = faceOf(en, face), my = faceOf(fr, face);
+    const pack = tokenPack(en, face, my.printed_text ?? me.oracle_text);
+    await this.usePack(pack, () => !!this.w.card.text?.title);
+    const { cols, p } = this.props(me);
+    const type = String(me.type_line || '');
+    const L = !cols.length && !/\b(Artifact|Land)\b/.test(type) ? 'C' : packLetter(p.frame);
+    if (pack === 'Emblem') {
+      await this.setFrames([{ name: 'Emblem Frame', src: '/img/frames/token/emblem/frame.png' }]);
+    } else {
+      const [dir, end] = pack === 'TokenTall-1' ? ['tall', 'Tall'] : pack === 'TokenRegular-1' ? ['regular', 'Regular']
+        : pack === 'TokenTextlessBorderless' ? ['textless-borderless', 'Textless'] : ['textless', 'Textless'];
+      const layers: any[] = [];
+      if (me.power !== undefined) layers.push({ name: 'Power/Toughness', src: `/img/frames/m15/regular/m15PT${L === 'L' ? 'C' : L}.png`, bounds: PT_BOUNDS });
+      layers.push({ name: 'Frame', src: L === 'C' ? `/img/frames/token/${dir}/frameC.png` : `/img/frames/token/${dir}/tokenFrame${L}${end}.png` });
+      await this.setFrames(layers);
+    }
+    // the white frame is the only one with a light title bar
+    this.w.card.text.title.color = L === 'W' && pack !== 'Emblem' ? 'black' : 'white';
+    this.importFace(fr, face);
+    await sleep(300);
+  }
+
   /** Full rebuild: French text of `fr`, art of the English print `en`, frame of `en`.
    *  face: 0 front, 1 back (double-faced cards). */
-  async rebuild(en: ScryCard, fr: ScryCard, opts: { collectorInfo?: boolean; face?: number } = {}): Promise<string[]> {
+  async rebuild(en: ScryCard, fr: ScryCard, opts: { collectorInfo?: boolean; face?: number; edits?: Edits } = {}): Promise<string[]> {
     const w = this.w;
     const notes: string[] = [];
     await this.ready();
@@ -901,6 +962,7 @@ export class Conjurer {
     if (kind === 'planeswalker') await this.buildPlaneswalker(fr, en);
     else if (kind === 'saga') await this.buildSaga(fr, en);
     else if (kind === 'split' || kind === 'fuse') await this.buildSplit(fr, en, kind === 'fuse');
+    else if (layout === 'token') await this.buildToken(en, fr, face);
     else if (layout === 'adventure') await this.buildAdventure(en, fr);
     else if ((layout === 'modal' || layout === 'transform') && en.border_color === 'borderless') await this.buildDfcBorderless(en, fr, face, layout);
     else if (layout === 'modal') await this.buildModal(en, fr, face);
@@ -921,7 +983,9 @@ export class Conjurer {
     // frame, Scryfall's art crop only has the visible window), battles (stored upright by Scryfall)
     const kindArt = specialKind(en, face);
     const wholeCard = (layout !== 'adventure' && layout !== 'frontOnly' && frame.pack === 'Borderless')
-      || layout === 'split' || kindArt === 'planeswalker' || kindArt === 'battle';
+      || layout === 'split' || kindArt === 'planeswalker' || kindArt === 'battle'
+      // tokens of the current frame: the art goes behind the whole card (older ones: normal art window)
+      || (layout === 'token' && en.layout !== 'emblem' && (en.frame === '2015' || en.border_color === 'borderless'));
     const full = wholeCard ? pngOf(en, face) : undefined;
     if (full && await this.borderlessArt(full, layout !== 'split', kindArt === 'battle')) {
       notes.push(layout === 'split' ? 'Illustrations prises sur la carte anglaise entière'
@@ -943,7 +1007,8 @@ export class Conjurer {
     try { w.artistEdited(faceOf(en, face).artist || en.artist || ''); } catch (_) {}
 
     // 4. set symbol and collector info of the English print (the art's print)
-    this.q('#set-symbol-code').value = en.set;
+    // token sets ("TMH3") have the symbol of their main set
+    this.q('#set-symbol-code').value = layout === 'token' && /^t[a-z0-9]{3,4}$/.test(String(en.set)) ? String(en.set).slice(1) : en.set;
     this.q('#set-symbol-rarity').value = ({ bonus: 'm', special: 's' } as Record<string, string>)[en.rarity] || (en.rarity || 'common')[0];
     this.q('#set-symbol-source').value = 'cardconjurer';
     w.fetchSetSymbol();
@@ -975,7 +1040,61 @@ export class Conjurer {
       notes.push('Texte de rappel retiré pour garder une taille lisible');
     }
     if (await this.autoTighten()) notes.push('Interligne resserré pour un texte plus grand');
+    // 7. what the user had changed on this card
+    this.baseline = this.capture();
+    if (opts.edits) await this.applyEdits(opts.edits);
     return notes;
+  }
+
+  // ---------------------------------------------------------------- manual changes, kept from one visit to the next
+
+  /** Card as the automatic steps left it: what differs from it was changed by hand. */
+  private baseline: Snapshot | null = null;
+
+  private capture(): Snapshot {
+    const w = this.w, text: Snapshot['text'] = {};
+    for (const [k, t] of Object.entries<any>(w.card.text)) {
+      if (!t || typeof t !== 'object') continue;
+      text[k] = Object.fromEntries(TEXT_FIELDS.map(f => [f, t[f] === undefined ? null : t[f]]));
+    }
+    const num = (sel: string) => Number(this.q(sel)?.value || 0);
+    // sizes are kept as widths on the card: the art's own size changes with the AI enlargement
+    const place = (id: string, im: any): Place => ({ x: num(`#${id}-x`), y: num(`#${id}-y`), w: Math.round(num(`#${id}-zoom`) / 100 * (im?.width || 0) * 10) / 10 });
+    return { text, art: place('art', w.art), symbol: place('setSymbol', w.setSymbol) };
+  }
+
+  /** Manual changes since the automatic rebuild; null when there are none. */
+  edits(): Edits | null {
+    if (!this.baseline) return null;
+    const now = this.capture(), out: Edits = {};
+    const same = (a: any, b: any) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : (a ?? '') === (b ?? ''));
+    for (const [k, t] of Object.entries(now.text)) {
+      const base = this.baseline.text[k] || {};
+      const diff = Object.fromEntries(Object.entries(t).filter(([f, v]) => !same(v, base[f])));
+      if (Object.keys(diff).length) (out.text ||= {})[k] = diff;
+    }
+    const moved = (a: Place, b: Place) => Math.abs(a.x - b.x) > 0.5 || Math.abs(a.y - b.y) > 0.5 || Math.abs(a.w - b.w) > Math.max(1, b.w * 0.002);
+    if (moved(now.art, this.baseline.art)) out.art = now.art;
+    if (moved(now.symbol, this.baseline.symbol)) out.symbol = now.symbol;
+    return Object.keys(out).length ? out : null;
+  }
+
+  async applyEdits(e: Edits) {
+    const w = this.w;
+    for (const [k, diff] of Object.entries(e.text || {})) {
+      const t = w.card.text[k];
+      if (!t) continue; // box of another frame
+      for (const [f, v] of Object.entries(diff)) if (TEXT_FIELDS.includes(f)) { if (v === null) delete t[f]; else t[f] = v; }
+    }
+    const put = (id: string, im: any, p: Place) => {
+      if (!im?.width || !p.w) return;
+      this.q(`#${id}-x`).value = p.x;
+      this.q(`#${id}-y`).value = p.y;
+      this.q(`#${id}-zoom`).value = (p.w / im.width * 100).toFixed(3);
+    };
+    if (e.art) { put('art', w.art, e.art); w.artEdited(); }
+    if (e.symbol) { put('setSymbol', w.setSymbol, e.symbol); w.setSymbolEdited(); }
+    await this.redraw(true);
   }
 
   /** Text of boxes before their reminder text was removed (to put it back). */

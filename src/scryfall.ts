@@ -1,5 +1,6 @@
 // Scryfall client (browser side). Scryfall asks for 50-100 ms between requests.
 import type { ScryCard } from './conjurer';
+import { SUBTYPES, autoText, tokenName, isToken, englishTokenName, type Translation } from './translate';
 
 const API = 'https://api.scryfall.com';
 let last = 0;
@@ -27,10 +28,29 @@ async function searchAll(q: string, extra = '', maxPages = 3): Promise<ScryCard[
   return out;
 }
 
-/** Find a card from an English or French name. Returns an English printing (any). */
-export async function resolveCard(name: string): Promise<ScryCard | null> {
-  const n = name.trim();
+/** Tokens with that exact name (all of them: several tokens can share a name), newest first. */
+async function tokensNamed(name: string): Promise<ScryCard[]> {
+  const q = '&unique=prints&order=released&dir=desc&include_extras=true';
+  return searchAll(`(t:token or layout:double_faced_token or t:emblem) !"${name}" lang:en`, q, 3);
+}
+
+/** Find a card from a decklist line (English or French name). Returns an English printing (any). */
+export async function resolveCard(line: DeckLine): Promise<ScryCard | null> {
+  const n = line.name.trim();
+  if (line.set && line.num) {
+    const c = await get(`/cards/${encodeURIComponent(line.set)}/${encodeURIComponent(line.num)}`).catch(() => null);
+    // the number may be wrong in a hand-written list: the name decides (no name for "tMH3 5")
+    const same = !n || [c?.name, ...(c?.card_faces || []).map((f: ScryCard) => f.name)].some(x => String(x || '').toLowerCase() === n.toLowerCase());
+    if (c && c.lang === 'en' && (line.token || same)) return c;
+  }
   if (!n) return null;
+  if (line.token) {
+    const en = englishTokenName(n);
+    const hit = (await tokensNamed(en))[0] || (await searchAll(`t:token name:"${en}" lang:en`, '&unique=prints&include_extras=true', 1))[0];
+    if (hit) return hit;
+    const fr = (await searchAll(`t:token "${n}"`, '&include_multilingual=true&include_extras=true&unique=prints', 1)).find(c => String(c.printed_name || '').toLowerCase() === n.toLowerCase());
+    return fr ? (await tokensNamed(fr.name))[0] || null : null;
+  }
   const exact = await get(`/cards/named?exact=${encodeURIComponent(n)}`);
   if (exact) return exact;
   const fuzzy = await get(`/cards/named?fuzzy=${encodeURIComponent(n)}`);
@@ -43,10 +63,12 @@ export async function resolveCard(name: string): Promise<ScryCard | null> {
   return en[0] || null;
 }
 
-/** All English printings with an art crop, newest first. */
-export async function englishPrints(oracleId: string): Promise<ScryCard[]> {
-  const all = await searchAll(`oracleid:${oracleId} lang:en`, '&unique=prints&order=released&dir=desc&include_extras=true', 4);
-  return all.filter(c => c.image_uris?.art_crop || c.card_faces?.[0]?.image_uris?.art_crop);
+/** All English printings with an art crop, newest first (tokens: every token with that name). */
+export async function englishPrints(card: ScryCard): Promise<ScryCard[]> {
+  const all = isToken(card) ? await tokensNamed(card.name)
+    : await searchAll(`oracleid:${card.oracle_id} lang:en`, '&unique=prints&order=released&dir=desc&include_extras=true', 4);
+  const ok = all.filter(c => c.image_uris?.art_crop || c.card_faces?.[0]?.image_uris?.art_crop);
+  return ok.some(c => c.id === card.id) || card.lang !== 'en' ? ok : [card, ...ok];
 }
 
 /** French printing: same set and number if it exists, else the newest French printing. */
@@ -57,6 +79,7 @@ const frName = (c: ScryCard): string =>
 /** French name of an English subtype, read from a French card that has only that subtype (cached). */
 const SUB_KEY = 'cfr.subtypes';
 async function frenchSubtype(sub: string): Promise<string | null> {
+  if (SUBTYPES[sub]) return SUBTYPES[sub];
   let cache: Record<string, string> = {};
   try { cache = JSON.parse(localStorage.getItem(SUB_KEY) || '{}'); } catch (_) {}
   if (cache[sub]) return cache[sub];
@@ -80,12 +103,19 @@ export async function rebuildFrenchTypeLine(typeLine: string, frenchTypes: (t: s
   const [main, sub] = String(typeLine).split(/\s+\u2014\s+/);
   const head = frenchTypes(main);
   if (!sub) return { line: head, complete: true };
+  // emblems and planeswalkers: the "subtype" is a character's name
+  if (/\b(Emblem|Planeswalker)\b/.test(main)) return { line: `${head} : ${sub.trim()}`, complete: true };
   const subs = sub.trim().split(/\s+/);
   const fr = await Promise.all(subs.map(frenchSubtype));
   return { line: `${head} : ${subs.map((s, i) => fr[i] || s).join(' et ')}`, complete: fr.every(Boolean) };
 }
 
-export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sameSet: boolean }> {
+/** French version of a card: a French printing completed from the others, the user's own translation when there
+ *  is one, else what the small dictionary can translate. Never null: a card that was never printed in French
+ *  keeps its English text (__englishText), to be translated.
+ *  Flags on the result: __noFrench (no French printing), __englishText (rules text still in English),
+ *  __auto (some text comes from the dictionary), __translated (the user's translation). */
+export async function frenchFor(en: ScryCard, mine?: Translation): Promise<{ fr: ScryCard; sameSet: boolean }> {
   const same = await get(`/cards/${encodeURIComponent(en.set)}/${encodeURIComponent(en.collector_number)}/fr`);
   let all: ScryCard[] | null = null;
   const prints = async () => all ??= await searchAll(`oracleid:${en.oracle_id} lang:fr`, '&unique=prints&order=released&dir=desc&include_multilingual=true', 1);
@@ -111,10 +141,12 @@ export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sa
   // French print that has them
   const faces = (c: ScryCard) => (c?.card_faces?.length ? c.card_faces : [c]);
   const enFaces = faces(en);
+  if (fr && faces(fr).length !== enFaces.length) fr = null; // another layout: unusable
   const norm = (x: any) => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase();
   // Scryfall sometimes fills a French print's text with the English one
   const EN_WORDS = new Set(['the', 'you', 'your', 'when', 'whenever', 'this', 'card', 'target', 'each', 'of', 'to', 'and', 'may', 'it', 'its', 'cast', 'control']);
   const englishText = (t: any, i: number) => {
+    if (!String(enFaces[i]?.oracle_text || '').trim()) return false; // no rules text at all
     if (t === undefined || t === null) return true;
     const n = norm(t);
     if (!n) return false;
@@ -138,12 +170,42 @@ export async function frenchFor(en: ScryCard): Promise<{ fr: ScryCard | null; sa
         : fill(fr, donor, 0);
     }
   }
-  // still no French text anywhere: say so (the English text is shown)
-  if (fr && faces(fr).some((f: ScryCard, i: number) => englishText(f.printed_text, i))) {
-    fr = { ...fr, __englishText: true };
-    for (const [i, f] of faces(fr).entries()) if (englishText(f.printed_text, i)) delete (f as any).printed_text;
+  // never printed in French: the English card, without what must not stay in English
+  if (!fr) {
+    const bare = (f: ScryCard) => { const { printed_name, printed_type_line, printed_text, flavor_text, ...rest } = f; return rest; };
+    fr = { ...bare(en), lang: 'fr', __noFrench: true, ...(en.card_faces ? { card_faces: en.card_faces.map(bare) } : {}) };
+    sameSet = false;
   }
-  return { fr, sameSet };
+  const out: ScryCard = { ...fr, ...(fr.card_faces ? { card_faces: fr.card_faces.map((f: ScryCard) => ({ ...f })) } : {}) };
+  for (const [i, f] of faces(out).entries()) {
+    const m = mine?.faces[i], e = enFaces[i];
+    if (englishText(f.printed_text, i)) delete f.printed_text;
+    if (englishType(f.printed_type_line, i)) delete f.printed_type_line;
+    if (m) {
+      out.__translated = true;
+      if (m.name) f.printed_name = m.name;
+      if (m.type) f.printed_type_line = m.type;
+      if (m.text !== undefined) f.printed_text = m.text;
+      if (m.flavor) f.flavor_text = m.flavor;
+      continue;
+    }
+    const wanted = String(e.oracle_text || '').trim();
+    if (wanted && f.printed_text === undefined) {
+      const auto = autoText(wanted);
+      if (auto) { f.printed_text = auto; out.__auto = true; }
+      else out.__englishText = true;
+    }
+    if (isToken(en) && (!f.printed_name || norm(f.printed_name) === norm(e.name))) {
+      const subs = String(e.type_line || '').split(/\s+\u2014\s+/)[1]?.trim().split(/\s+/) || [];
+      const known: Record<string, string | undefined> = {};
+      for (const x of subs) known[x] = (await frenchSubtype(x)) || undefined;
+      const name = tokenName(e, x => known[x]);
+      if (name) { f.printed_name = name; if (!mine) out.__auto = true; }
+    }
+  }
+  // two-part names on the card itself (adventures, split cards)
+  if (mine && out.card_faces) out.printed_name = out.card_faces.map((f: ScryCard) => f.printed_name || f.name).join(' // ');
+  return { fr: out, sameSet };
 }
 
 /** Default English printing: the decklist's set/number, else the newest regular-looking printing. */
@@ -156,9 +218,10 @@ export function defaultPrint(prints: ScryCard[], wantSet?: string, wantNum?: str
   return plain || prints[0];
 }
 
-export interface DeckLine { name: string; qty: number; set?: string; num?: string }
+export interface DeckLine { name: string; qty: number; set?: string; num?: string; token?: boolean }
 
-/** "4 Lightning Bolt", "1x Sol Ring (LEA) 270", "1 Hired Claw (BLB) 140 *F*", or a bare name. */
+/** "4 Lightning Bolt", "1x Sol Ring (LEA) 270", "1 Hired Claw (BLB) 140 *F*", or a bare name.
+ *  Tokens: "jeton Trésor", "token Rhino", "t:rhino", "1 Treasure (TMH3) 5" or "tMH3 5". */
 export function parseDecklist(text: string): DeckLine[] {
   const out: DeckLine[] = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -168,10 +231,16 @@ export function parseDecklist(text: string): DeckLine[] {
     let qty = 1;
     const q = /^(\d+)\s*x?\s+(.+)$/i.exec(line);
     if (q) { qty = parseInt(q[1], 10); line = q[2]; }
-    let set: string | undefined, num: string | undefined;
+    let set: string | undefined, num: string | undefined, token: boolean | undefined;
+    const code = /^([tT][A-Z0-9]{3,4})\s+#?(\d+[a-z]?)$/.exec(line);
+    if (code) { out.push({ name: '', qty, set: code[1].toLowerCase(), num: code[2], token: true }); continue; }
+    const tk = /^(?:(?:jetons?|tokens?)\s*:?\s+|(?:t|jeton|token)\s*:\s*)(.+)$/i.exec(line);
+    if (tk) { token = true; line = tk[1]; }
     const s = /^(.+?)\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([^\s]+))?\s*$/.exec(line);
     if (s) { line = s[1]; set = s[2].toLowerCase(); num = s[3]; }
-    out.push({ name: line.trim(), qty, set, num });
+    // token sets: "T" + the set code (4 characters or more)
+    if (set && num && /^t[a-z0-9]{3,4}$/.test(set)) token = true;
+    out.push({ name: line.trim(), qty, set, num, ...(token ? { token } : {}) });
   }
   return out;
 }

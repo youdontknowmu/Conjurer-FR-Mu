@@ -2,15 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Wand2, Save, ListPlus, Loader2, CheckCircle, AlertTriangle, ChevronRight, ChevronDown, Minus, Plus,
   ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ZoomIn, ZoomOut, Maximize, Layers, FolderOpen, Search,
-  Image as ImageIcon, Type, RefreshCw, Trash2, SlidersHorizontal,
+  Image as ImageIcon, Type, RefreshCw, Trash2, SlidersHorizontal, Play, Square, Languages, Copy, X,
 } from 'lucide-react';
-import { Conjurer, MIN_TEXT_PT, frenchTypes, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, pngOf, hasRealFrenchScan, type ScryCard } from './conjurer';
+import { Conjurer, MIN_TEXT_PT, frenchTypes, frameFor, smallOf, normalOf, frontFace, faceOf, isDoubleFaced, pngOf, hasRealFrenchScan, wordingOnly, type ScryCard, type Edits } from './conjurer';
 import { resolveCard, englishPrints, frenchFor, defaultPrint, parseDecklist, rebuildFrenchTypeLine, type DeckLine } from './scryfall';
+import { isToken, readTranslations, translationRequest, type Translations } from './translate';
+import { loadStore, saveStore, reviewReasons } from './session';
 
 const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-type Status = 'pending' | 'loading' | 'ready' | 'saved' | 'error';
-interface Item {
+type Status = 'pending' | 'loading' | 'ready' | 'review' | 'saved' | 'error';
+export interface Item {
   id: number;
   line: DeckLine;
   status: Status;
@@ -24,7 +26,16 @@ interface Item {
   /** double-faced cards: face shown (0 front, 1 back) and the file name used for the front */
   face?: number;
   frontName?: string;
+  /** manual changes, by "print id:face" */
+  edits?: Record<string, Edits>;
+  /** name given in the Library, by "print id:face": saving again replaces that file */
+  savedNames?: Record<string, string>;
+  /** what to look at before saving (list processing) */
+  review?: string[];
 }
+const faceKey = (en: ScryCard, face: number) => `${en.id}:${face}`;
+/** Card name shown in the list. */
+const itemName = (i: Item) => (i.fr && (frontFace(i.fr).printed_name || i.fr.printed_name)) || i.line.name || `${String(i.line.set || '').toUpperCase()} ${i.line.num || ''}`;
 
 const TEXT_LABELS: Record<string, string> = {
   title: 'Titre', type: 'Type', rules: 'Texte', pt: 'F/E',
@@ -39,7 +50,16 @@ export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const cj = useMemo(() => ({ current: null as Conjurer | null }), []);
   const [ccReady, setCcReady] = useState(false);
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItemsState] = useState<Item[]>([]);
+  // same list, always up to date inside long operations (list processing)
+  const itemsRef = useRef<Item[]>([]);
+  const setItems = (f: (l: Item[]) => Item[]) => { itemsRef.current = f(itemsRef.current); setItemsState(itemsRef.current); };
+  const find = (id: number) => itemsRef.current.find(i => i.id === id);
+  const [restored, setRestored] = useState(false);
+  const translations = useRef<Translations>({});
+  const [translating, setTranslating] = useState<number[] | null>(null);
+  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null);
+  const stopBatch = useRef(false);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [listText, setListText] = useState('');
   const [busy, setBusy] = useState<string>('');
@@ -78,6 +98,30 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // the list, its manual changes and the translations are kept from one session to the next
+  useEffect(() => {
+    (async () => {
+      const [session, mine] = await Promise.all([loadStore('session'), loadStore('translations')]);
+      translations.current = mine && typeof mine === 'object' ? mine : {};
+      const list: Item[] = Array.isArray(session?.items) ? session.items : [];
+      if (list.length && !itemsRef.current.length) {
+        nextId = Math.max(nextId, ...list.map(i => i.id + 1));
+        setItems(() => list.map(i => ({ ...i, status: i.status === 'loading' ? 'pending' : i.status })));
+        if (list.some(i => i.id === session.currentId)) setCurrentId(session.currentId);
+      }
+      setRestored(true);
+    })();
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    const t = setTimeout(() => {
+      // the English prints are fetched again when the card is opened
+      saveStore('session', { items: items.map(({ prints, ...i }) => i), currentId })
+        .catch(() => setToast({ kind: 'err', text: 'La liste n’a pas pu être enregistrée sur le disque' }));
+    }, 700);
+    return () => clearTimeout(t);
+  }, [items, currentId, restored]);
+
   // live preview while the full editor is open
   useEffect(() => {
     if (!editorOpen || !ccReady) return;
@@ -100,119 +144,221 @@ export default function App() {
   };
 
   // ---------------------------------------------------------------- rebuild
-  const rebuild = async (item: Item, en: ScryCard, prints?: ScryCard[], face = 0) => {
+  /** Card and face Card Conjurer holds now ("item id|print id:face"). */
+  const loaded = useRef('');
+  const keepEdits = () => {
+    const [id, key] = loaded.current.split('|');
+    const item = key && find(Number(id));
+    if (!item || !cj.current) return;
+    const e = cj.current.edits(), all = { ...(item.edits || {}) };
+    if (JSON.stringify(e) === JSON.stringify(all[key] || null)) return;
+    if (e) all[key] = e; else delete all[key];
+    patch(item.id, { edits: all });
+  };
+
+  /** fresh: ask Scryfall again (else the French text already found for that print is reused). */
+  const rebuild = async (item: Item, en: ScryCard, prints?: ScryCard[], face = 0, fresh = false) => {
     const c = cj.current!;
-    setBusy('Texte français…');
-    const { fr, sameSet } = await frenchFor(en);
-    if (!fr) throw new Error('Pas d’impression française chez Scryfall pour cette carte');
-    if (!(fr.printed_text || fr.card_faces?.[0]?.printed_text || fr.printed_name)) throw new Error('Impression française sans texte imprimé chez Scryfall');
-    // French print without a type line at Scryfall: rebuilt (card types translated, subtypes from other French cards)
-    let typeNote = '';
-    for (const f of (fr.card_faces?.length ? fr.card_faces : [fr])) {
-      if (f.printed_type_line || !f.type_line) continue;
-      const r = await rebuildFrenchTypeLine(f.type_line, frenchTypes);
-      f.printed_type_line = r.line;
-      typeNote = r.complete ? 'Ligne de type reconstituée (absente chez Scryfall en français) : à vérifier'
-        : 'Ligne de type reconstituée, sous-types non trouvés laissés en anglais (à corriger dans « Corriger le texte »)';
+    loaded.current = '';
+    let fr = item.fr, sameSet = !!item.frSameSet;
+    if (fresh || !fr || item.en?.id !== en.id) {
+      setBusy('Texte français…');
+      ({ fr, sameSet } = await frenchFor(en, translations.current[en.oracle_id]));
+      // no French type line at Scryfall: rebuilt (card types translated, subtypes from other French cards)
+      for (const f of (fr.card_faces?.length ? fr.card_faces : [fr])) {
+        if (f.printed_type_line || !f.type_line) continue;
+        const r = await rebuildFrenchTypeLine(f.type_line, frenchTypes);
+        f.printed_type_line = r.line;
+        if (fr.__typeNote !== 'partial') fr.__typeNote = r.complete ? 'full' : 'partial';
+      }
     }
     setBusy('Reconstruction…');
-    const notes = await c.rebuild(en, fr, { collectorInfo: collector, face });
+    const notes = await c.rebuild(en, fr, { collectorInfo: collector, face, edits: item.edits?.[faceKey(en, face)] });
+    loaded.current = `${item.id}|${faceKey(en, face)}`;
     if (sameSet && frameFor(en).warning && hasRealFrenchScan(fr) && pngOf(fr, 0)) notes.push('« Image FR officielle » garde le cadre d’origine de cette version');
-    if (typeNote) notes.push(typeNote);
-    if ((fr as any).__englishText) notes.push('Texte français absent chez Scryfall pour toutes les impressions : texte anglais affiché (à traduire dans « Corriger le texte »)');
-    if (!sameSet) notes.unshift(`Texte français pris dans ${String(fr.set).toUpperCase()} (pas de version française de ${String(en.set).toUpperCase()})`);
+    if (fr.__typeNote) {
+      notes.push(fr.__typeNote === 'full' ? 'Ligne de type reconstituée (absente chez Scryfall en français) : à vérifier'
+        : 'Ligne de type reconstituée, sous-types non trouvés laissés en anglais (à corriger dans « Corriger le texte »)');
+    }
+    if (fr.__englishText) notes.push('Texte français absent chez Scryfall : texte anglais affiché, à traduire');
+    if (fr.__auto) notes.push('Textes courants traduits automatiquement : à vérifier');
+    if (fr.__translated) notes.push('Ta traduction est utilisée pour cette carte');
+    if (fr.__noFrench) notes.unshift('Carte jamais imprimée en français');
+    else if (!sameSet) notes.unshift(`Texte français pris dans ${String(fr.set).toUpperCase()} (pas de version française de ${String(en.set).toUpperCase()})`);
+    const all = prints || item.prints;
+    if (isToken(en) && new Set((all || []).map(p => p.oracle_id)).size > 1 && !item.line.num && !item.en) notes.push('Plusieurs jetons portent ce nom : vérifie la version à droite');
     const keep = item.en?.id === en.id ? {} : { frontName: undefined };
-    patch(item.id, { status: item.status === 'saved' ? 'saved' : 'ready', en, fr, frSameSet: sameSet, notes, face, ...keep, ...(prints ? { prints } : {}), error: undefined });
+    patch(item.id, { status: item.status === 'saved' && item.en?.id === en.id ? 'saved' : item.status === 'review' ? 'review' : 'ready', en, fr, frSameSet: sameSet, notes, face, ...keep, ...(prints ? { prints } : {}), error: undefined });
     await snap();
   };
 
-  const openItem = async (item: Item) => {
-    setCurrentId(item.id);
-    if (!ccReady && !cj.current) return;
-    if (item.status === 'ready' || item.status === 'saved') {
-      // re-render that card (Card Conjurer holds one card at a time)
-      setBusy('Reconstruction…');
-      try { await rebuild(item, item.en!, item.prints, item.face || 0); } catch (e: any) { patch(item.id, { status: 'error', error: e.message }); }
-      setBusy('');
+  /** Find the card if needed, then rebuild it. Throws. */
+  const load = async (item: Item, fresh = false) => {
+    if (item.en) {
+      await rebuild(item, item.en, item.prints, item.face || 0, fresh);
+      if (!item.prints) englishPrints(item.en).then(prints => patch(item.id, { prints })).catch(() => {});
       return;
     }
     patch(item.id, { status: 'loading', error: undefined });
-    try {
-      await cj.current!.ready(120000);
-      setBusy('Recherche de la carte…');
-      const card = await resolveCard(item.line.name);
-      if (!card) throw new Error(`Carte introuvable : ${item.line.name}`);
-      setBusy('Versions anglaises…');
-      const prints = await englishPrints(card.oracle_id);
-      const en = defaultPrint(prints, item.line.set, item.line.num) || card;
-      await rebuild(item, en, prints);
-    } catch (e: any) {
-      patch(item.id, { status: 'error', error: e.message || String(e) });
-    }
+    await cj.current!.ready(120000);
+    setBusy('Recherche de la carte…');
+    const card = await resolveCard(item.line);
+    if (!card) throw new Error(`Carte introuvable : ${itemName(item)}`);
+    setBusy('Versions anglaises…');
+    const prints = await englishPrints(card);
+    const en = (item.line.num && prints.find(p => p.id === card.id)) || defaultPrint(prints, item.line.set, item.line.num) || card;
+    await rebuild(item, en, prints);
+  };
+
+  const openItem = async (item: Item, fresh = false) => {
+    keepEdits();
+    setCurrentId(item.id);
+    if (!ccReady && !cj.current) return;
+    setBusy('Reconstruction…');
+    try { await load(find(item.id) || item, fresh); } catch (e: any) { patch(item.id, { status: 'error', error: e.message || String(e) }); }
     setBusy('');
   };
 
-  // open the first card once Card Conjurer is ready
+  /** Start again from scratch: Scryfall asked again, manual changes of this face dropped. */
+  const redo = async () => {
+    if (!current || busy) return;
+    keepEdits();
+    const item = find(current.id)!, key = item.en && faceKey(item.en, item.face || 0);
+    if (key && item.edits?.[key]) {
+      if (!window.confirm('Tout refaire ? Tes retouches sur cette carte seront effacées.')) return;
+      const { [key]: _, ...rest } = item.edits;
+      loaded.current = '';
+      patch(item.id, { edits: rest });
+    }
+    await openItem(find(item.id)!, true);
+  };
+
+  // open the current card once Card Conjurer is ready
   useEffect(() => {
-    if (ccReady && current && current.status === 'pending') openItem(current);
-  }, [ccReady]);
+    if (ccReady && restored && current && !loaded.current && !busy) openItem(current);
+  }, [ccReady, restored]);
 
   const choosePrint = async (en: ScryCard) => {
     if (!current) return;
+    keepEdits();
+    const item = find(current.id)!;
+    // wording fixed by hand follows the card to its new illustration
+    const from = item.en && item.en.oracle_id === en.oracle_id ? wordingOnly(item.edits?.[faceKey(item.en, 0)]) : undefined;
+    const edits = from && !item.edits?.[faceKey(en, 0)] ? { ...item.edits, [faceKey(en, 0)]: from } : item.edits;
     setBusy('Changement de version…');
-    try { await rebuild({ ...current, status: 'ready' }, en, undefined, 0); } catch (e: any) { setToast({ kind: 'err', text: e.message }); }
+    try { await rebuild({ ...item, edits, status: 'ready' }, en, undefined, 0); if (edits !== item.edits) keepEdits(); } catch (e: any) { setToast({ kind: 'err', text: e.message }); }
     setBusy('');
   };
 
   const showFace = async (face: number) => {
     if (!current?.en || busy || (current.face || 0) === face) return;
+    keepEdits();
     setBusy(face ? 'Verso…' : 'Recto…');
-    try { await rebuild(current, current.en, undefined, face); } catch (e: any) { setToast({ kind: 'err', text: e.message }); }
+    try { await rebuild(find(current.id)!, current.en, undefined, face); } catch (e: any) { setToast({ kind: 'err', text: e.message }); }
     setBusy('');
+  };
+
+  /** Write the face shown into the Library. A face saved before is replaced. Throws. */
+  const store = async (id: number) => {
+    keepEdits();
+    const item = find(id)!, en = item.en!, fr = item.fr!, face = item.face || 0, dfc = isDoubleFaced(en);
+    const dataUrl = await cj.current!.snapshot();
+    const name = faceOf(fr, 0).printed_name || fr.printed_name || fr.name;
+    const filename = `${name} (${String(en.set).toUpperCase()} ${en.collector_number}) FR`;
+    const key = faceKey(en, face), before = item.savedNames?.[key];
+    // back face: same file name as the front, in Library/double_sided (that is how SCM pairs them)
+    const body = dfc && face === 1
+      ? { dataUrl, filename: item.frontName || filename, folder: 'double_sided', overwrite: true }
+      : { dataUrl, filename: before || filename, overwrite: !!before };
+    const r = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Échec de l’enregistrement');
+    const done = !dfc || (face === 1 && !!item.frontName);
+    patch(id, {
+      savedPath: d.path, savedNames: { ...item.savedNames, [key]: d.name },
+      ...(dfc && face === 0 ? { frontName: d.name } : {}), ...(done ? { status: 'saved' as Status, review: undefined } : {}),
+    });
+    return { file: String(d.path).split(/[\\/]/).pop()!, done, replaced: !!before };
   };
 
   const save = async (andNext = true) => {
     if (!current?.fr || !current.en) return;
-    const dfc = isDoubleFaced(current.en), face = current.face || 0;
+    const id = current.id, dfc = isDoubleFaced(current.en), face = current.face || 0;
     setBusy('Enregistrement…');
     try {
-      const dataUrl = await cj.current!.snapshot();
-      const name = faceOf(current.fr, 0).printed_name || current.fr.printed_name || current.fr.name;
-      const filename = `${name} (${String(current.en.set).toUpperCase()} ${current.en.collector_number}) FR`;
-      // back face: same file name as the front, in Library/double_sided (that is how SCM pairs them)
-      const body = dfc && face === 1
-        ? { dataUrl, filename: current.frontName || filename, folder: 'double_sided', overwrite: true }
-        : { dataUrl, filename };
-      const r = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Échec de l’enregistrement');
-      const file = d.path.split(/[\\/]/).pop();
+      const { file, done, replaced } = await store(id);
       if (dfc && face === 0) {
-        patch(current.id, { frontName: d.name });
         setToast({ kind: 'ok', text: `Recto enregistré : ${file}. Vérifie le verso puis enregistre-le.` });
         setBusy('Verso…');
-        await rebuild({ ...current, frontName: d.name }, current.en, undefined, 1);
-        patch(current.id, { frontName: d.name });
+        await rebuild(find(id)!, current.en, undefined, 1);
         setBusy('');
         return;
       }
-      if (dfc && !current.frontName) {
-        patch(current.id, { savedPath: d.path });
+      if (!done) {
         setToast({ kind: 'err', text: `Verso enregistré (double_sided/${file}), mais le recto ne l’est pas encore.` });
         setBusy('');
         return;
       }
-      patch(current.id, { status: 'saved', savedPath: d.path });
-      setToast({ kind: 'ok', text: dfc ? `Verso enregistré dans double_sided : ${file}` : `Enregistrée dans SCMUI : ${file}` });
+      setToast({ kind: 'ok', text: dfc ? `Verso enregistré dans double_sided : ${file}` : `${replaced ? 'Remplacée' : 'Enregistrée'} dans SCMUI : ${file}` });
       if (andNext) {
-        const idx = items.findIndex(i => i.id === current.id);
-        const next = items.slice(idx + 1).find(i => i.status !== 'saved');
+        const list = itemsRef.current, idx = list.findIndex(i => i.id === id);
+        const next = list.slice(idx + 1).find(i => i.status !== 'saved');
         if (next) { setBusy(''); await openItem(next); return; }
       }
     } catch (e: any) {
       setToast({ kind: 'err', text: e.message });
     }
     setBusy('');
+  };
+
+  // ---------------------------------------------------------------- whole list
+  /** Rebuild every card not saved yet (both faces) and mark the ones to look at. Nothing is saved here:
+   *  only the Save button writes into the Library. */
+  const runBatch = async () => {
+    keepEdits();
+    const todo = itemsRef.current.filter(i => i.status !== 'saved').map(i => i.id);
+    if (!todo.length || busy || !ccReady) return;
+    stopBatch.current = false;
+    for (const [n, id] of todo.entries()) {
+      if (stopBatch.current) break;
+      if (!find(id)) continue; // removed meanwhile
+      setBatch({ done: n, total: todo.length });
+      setCurrentId(id);
+      try {
+        const start = find(id)!, face = start.face || 0;
+        await load(start);
+        const why = reviewReasons(find(id)?.notes || [], cj.current!.textSizes());
+        const en = find(id)?.en;
+        if (en && isDoubleFaced(en)) {
+          await rebuild(find(id)!, en, undefined, 1 - face);
+          why.push(...reviewReasons(find(id)?.notes || [], cj.current!.textSizes()).map(w => `${face ? 'recto' : 'verso'} : ${w}`));
+          await rebuild(find(id)!, en, undefined, face); // back to the face to save first
+        }
+        if (find(id)) patch(id, { status: why.length ? 'review' : 'ready', review: why });
+      } catch (e: any) {
+        if (find(id)) patch(id, { status: 'error', error: e.message || String(e) });
+      }
+      setBusy('');
+    }
+    setBatch(null);
+    const left = itemsRef.current.filter(i => i.status === 'review' || i.status === 'error').length;
+    setToast({ kind: left ? 'err' : 'ok', text: `${stopBatch.current ? 'Arrêté' : 'Liste prête'} : ${left ? `${left} carte${left > 1 ? 's' : ''} à regarder de près (en orange)` : 'aucun avertissement'}. Rien n’est enregistré tant que tu ne cliques pas sur Enregistrer.` });
+  };
+
+  // ---------------------------------------------------------------- translations
+  const toTranslate = items.filter(i => i.fr?.__englishText && i.en);
+  const useTranslations = async (found: Translations) => {
+    translations.current = { ...translations.current, ...found };
+    await saveStore('translations', translations.current);
+    loaded.current = '';
+    // French text looked up again; wording typed by hand over the English text gives way to the translation
+    setItems(l => l.map(i => (i.en && found[i.en.oracle_id] ? {
+      ...i, fr: undefined, status: 'ready' as Status, review: undefined,
+      edits: Object.fromEntries(Object.entries(i.edits || {}).map(([k, e]) => [k, { ...e, text: undefined }])),
+    } : i)));
+    setTranslating(null);
+    const open = itemsRef.current.find(i => i.id === currentId && i.en && found[i.en.oracle_id]) || itemsRef.current.find(i => i.en && found[i.en.oracle_id]);
+    if (open) await openItem(open);
   };
 
   /** Keep the official French image as is (original frame, e.g. showcase), front and back. */
@@ -234,8 +380,8 @@ export default function App() {
       }
       patch(current.id, { status: 'saved', savedPath: d.path });
       setToast({ kind: 'ok', text: `Image FR officielle enregistrée : ${d.path.split(/[\\/]/).pop()}. Pense à la Zone upscale dans SCMUI.` });
-      const idx = items.findIndex(i => i.id === current.id);
-      const next = items.slice(idx + 1).find(i => i.status !== 'saved');
+      const list = itemsRef.current, idx = list.findIndex(i => i.id === current.id);
+      const next = list.slice(idx + 1).find(i => i.status !== 'saved');
       if (next) { setBusy(''); await openItem(next); return; }
     } catch (e: any) {
       setToast({ kind: 'err', text: e.message });
@@ -246,6 +392,7 @@ export default function App() {
   const tool = async (fn: () => Promise<any>) => {
     if (!cj.current || busy) return;
     await fn();
+    keepEdits();
     await snap();
   };
 
@@ -325,33 +472,54 @@ export default function App() {
               value={listText}
               onChange={e => setListText(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addList(); }}
-              placeholder={'Une carte par ligne, nom anglais ou français :\n1 Hired Claw (BLB) 140\n4 Lightning Bolt\nGriffeur à gages'}
+              placeholder={'Une carte par ligne, nom anglais ou français :\n1 Hired Claw (BLB) 140\n4 Lightning Bolt\nGriffeur à gages\njeton Trésor'}
               className="w-full h-36 bg-black/40 border border-white/5 rounded-xl p-3 text-xs font-mono placeholder:text-white/20 focus:outline-none focus:border-primary-500/50"
             />
             <button onClick={addList} disabled={!listText.trim()} className="w-full py-2 bg-primary-600 hover:bg-primary-500 disabled:opacity-40 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
               <Search size={14} /> Ajouter (Ctrl+Entrée)
             </button>
+            {batch ? (
+              <button onClick={() => { stopBatch.current = true; }} className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
+                <Square size={12} /> Arrêter après cette carte ({batch.done + 1}/{batch.total})
+              </button>
+            ) : (
+              <button onClick={runBatch} disabled={!!busy || !ccReady || !items.some(i => i.status !== 'saved')}
+                title="Reconstruit à la suite toutes les cartes pas encore enregistrées et signale en orange celles à regarder de près. N’enregistre rien."
+                className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 disabled:opacity-40 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
+                <Play size={12} /> Préparer toute la liste ({items.filter(i => i.status !== 'saved').length})
+              </button>
+            )}
+            {toTranslate.length > 0 && (
+              <button onClick={() => setTranslating(toTranslate.map(i => i.id))} disabled={!!busy || !!batch}
+                className="w-full py-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 disabled:opacity-40 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
+                <Languages size={14} /> Traduire {toTranslate.length} carte{toTranslate.length > 1 ? 's' : ''} avec Claude
+              </button>
+            )}
           </section>
 
           <section className="rounded-2xl bg-[#0f0f13] border border-white/5 divide-y divide-white/5 max-h-[60vh] overflow-y-auto">
             {items.length === 0 && <p className="p-4 text-xs text-white/30">Aucune carte pour l’instant.</p>}
             {items.map(i => (
-              <div key={i.id} className={cn('flex items-center gap-2 px-3 py-2 text-xs cursor-pointer', i.id === currentId ? 'bg-primary-600/15' : 'hover:bg-white/5')}
-                onClick={() => !busy && openItem(i)}>
+              <div key={i.id} data-card={i.id} data-status={i.status} title={i.review?.length ? `À vérifier : ${i.review.join(' · ')}` : i.error} className={cn('flex items-center gap-2 px-3 py-2 text-xs cursor-pointer', i.id === currentId ? 'bg-primary-600/15' : 'hover:bg-white/5')}
+                onClick={() => !busy && !batch && openItem(i)}>
                 {i.status === 'saved' ? <CheckCircle size={14} className="text-emerald-400 shrink-0" />
-                  : i.status === 'error' ? <AlertTriangle size={14} className="text-amber-400 shrink-0" />
+                  : i.status === 'error' || i.status === 'review' ? <AlertTriangle size={14} className="text-amber-400 shrink-0" />
                     : i.status === 'loading' ? <Loader2 size={14} className="animate-spin text-primary-400 shrink-0" />
                       : <span className={cn('w-2 h-2 rounded-full shrink-0 mx-[3px]', i.status === 'ready' ? 'bg-primary-400' : 'bg-white/20')} />}
                 <span className="flex-1 truncate">
-                  {i.fr ? (frontFace(i.fr).printed_name || i.fr.printed_name) : i.line.name}
+                  {itemName(i)}
                   {i.line.qty > 1 && <span className="text-white/30"> ×{i.line.qty}</span>}
                 </span>
                 {i.en && <span className="text-[10px] font-mono text-white/30">{String(i.en.set).toUpperCase()}</span>}
-                <button title="Retirer" className="text-white/20 hover:text-rose-400" onClick={e => { e.stopPropagation(); setItems(l => l.filter(x => x.id !== i.id)); if (i.id === currentId) setCurrentId(null); }}>
+                <button title="Retirer" className="text-white/20 hover:text-rose-400" onClick={e => { e.stopPropagation(); setItems(l => l.filter(x => x.id !== i.id)); if (i.id === currentId) { loaded.current = ''; setCurrentId(null); setPreview(''); } }}>
                   <Trash2 size={12} />
                 </button>
               </div>
             ))}
+            {items.some(i => i.status === 'saved') && (
+              <button disabled={!!busy || !!batch} onClick={() => { setItems(l => l.filter(i => i.status !== 'saved')); if (current?.status === 'saved') { loaded.current = ''; setCurrentId(null); setPreview(''); } }}
+                className="w-full px-3 py-2 text-[11px] text-white/40 hover:text-white disabled:opacity-40">Retirer de la liste les cartes enregistrées</button>
+            )}
           </section>
         </aside>
 
@@ -361,7 +529,7 @@ export default function App() {
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="min-w-0">
                 <h2 className="text-2xl font-bold tracking-tight truncate">
-                  {current?.fr ? (faceOf(current.fr, current.face || 0).printed_name || current.fr.printed_name) : current?.line.name || 'Conjurer FR'}
+                  {current?.fr ? (faceOf(current.fr, current.face || 0).printed_name || current.fr.printed_name) : current ? itemName(current) : 'Conjurer FR'}
                 </h2>
                 <p className="text-white/40 text-sm truncate">
                   {current?.en ? `${faceOf(current.en, current.face || 0).name || current.en.name} · illustration ${String(current.en.set).toUpperCase()} #${current.en.collector_number} · cadre ${frame?.label}` : 'Ajoute des cartes à gauche pour commencer.'}
@@ -375,11 +543,11 @@ export default function App() {
                     <ImageIcon size={14} /> Image FR officielle
                   </button>
                 )}
-                <button onClick={() => current && !busy && openItem(current)} disabled={!current || !!busy}
-                  className="px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold flex items-center gap-2 disabled:opacity-40" title="Tout refaire">
+                <button onClick={redo} disabled={!current || !!busy || !!batch}
+                  className="px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold flex items-center gap-2 disabled:opacity-40" title="Redemande la carte à Scryfall et repart de zéro (efface tes retouches)">
                   <RefreshCw size={14} /> Refaire
                 </button>
-                <button onClick={() => save(true)} disabled={!current?.fr || !!busy}
+                <button onClick={() => save(true)} disabled={!current?.fr || !!busy || !!batch}
                   className="px-4 py-2 bg-primary-600 hover:bg-primary-500 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg shadow-primary-600/20 disabled:opacity-40">
                   <Save size={14} /> {current?.en && isDoubleFaced(current.en) ? ((current.face || 0) === 0 ? 'Enregistrer le recto' : 'Enregistrer le verso') : 'Enregistrer dans SCMUI'}
                 </button>
@@ -414,6 +582,13 @@ export default function App() {
                     {z.pt < MIN_TEXT_PT ? '⚠ ' : ''}{z.label} : {z.pt.toFixed(1).replace('.', ',')} pt{z.pt < MIN_TEXT_PT ? ' — trop petit à l’impression' : ''}
                   </span>
                 ))}
+              </div>
+            )}
+            {current?.fr?.__englishText && (
+              <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-center gap-2">
+                <AlertTriangle size={14} className="shrink-0" />
+                <span className="flex-1">Aucun texte français chez Scryfall pour cette carte.</span>
+                <button onClick={() => setTranslating([current.id])} disabled={!!busy || !!batch} className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 font-bold flex items-center gap-1.5 disabled:opacity-40"><Languages size={13} /> Traduire avec Claude</button>
               </div>
             )}
             {!!current?.notes?.length && (
@@ -525,7 +700,7 @@ export default function App() {
                   </label>
                 </ToolGroup>
 
-                {current?.fr && <TextEditor cj={cj} onDone={snap} key={current.id + ':' + current.en?.id + ':' + (current.face || 0)} />}
+                {current?.fr && <TextEditor cj={cj} onDone={() => { keepEdits(); snap(); }} key={current.id + ':' + current.en?.id + ':' + (current.face || 0)} />}
               </div>
             </div>
           </section>
@@ -552,12 +727,12 @@ export default function App() {
                 const f = frameFor(p);
                 const sel = current.en?.id === p.id;
                 return (
-                  <button key={p.id} onClick={() => !busy && choosePrint(p)} disabled={!!busy}
+                  <button key={p.id} onClick={() => !busy && choosePrint(p)} disabled={!!busy || !!batch}
                     className={cn('rounded-xl overflow-hidden border text-left transition-all', sel ? 'border-primary-500 ring-2 ring-primary-500/40' : 'border-white/10 hover:border-white/30')}
                     title={`${p.set_name} #${p.collector_number}`}>
                     <img src={smallOf(p)} alt="" loading="lazy" className="w-full" onMouseEnter={e => { const n = normalOf(p); if (n) (e.currentTarget as HTMLImageElement).dataset.n = n; }} />
                     <div className="px-1.5 py-1 bg-black/40">
-                      <div className="text-[10px] font-mono text-white/70">{String(p.set).toUpperCase()} #{p.collector_number}</div>
+                      <div className="text-[10px] font-mono text-white/70">{String(p.set).toUpperCase()} #{p.collector_number}{isToken(p) && p.power !== undefined ? ` · ${p.power}/${p.toughness}` : ''}</div>
                       <div className={cn('text-[9px]', f.warning ? 'text-amber-400' : 'text-white/40')}>{f.label}{f.warning ? ' ⚠' : ''}</div>
                     </div>
                   </button>
@@ -567,6 +742,10 @@ export default function App() {
           </section>
         </aside>
       </div>
+
+      {translating && (
+        <TranslateDialog cards={translating.map(id => items.find(i => i.id === id)?.en).filter(Boolean)} onClose={() => setTranslating(null)} onUse={useTranslations} />
+      )}
 
       {toast && (
         <div className={cn('fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl border text-sm shadow-2xl flex items-center gap-2',
@@ -639,6 +818,64 @@ function TextEditor({ cj, onDone }: { cj: { current: Conjurer | null }; onDone: 
           <p className="text-[10px] text-white/30">Codes Card Conjurer : {'{i}…{/i}'} italique, {'{flavor}'} texte d’ambiance, {'{1}{r}'} mana.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Missing French texts: a request to paste into Claude, and its answer pasted back. */
+function TranslateDialog({ cards, onClose, onUse }: { cards: ScryCard[]; onClose: () => void; onUse: (t: Translations) => Promise<void> }) {
+  // the same card may be twice in the list
+  const list = [...new Map(cards.map(c => [c.oracle_id, c])).values()];
+  const request = translationRequest(list);
+  const [answer, setAnswer] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [checked, setChecked] = useState<{ found: Translations; warnings: string[] } | null>(null);
+  const [error, setError] = useState('');
+  const read = (t: string) => {
+    setAnswer(t); setChecked(null); setError('');
+    if (!t.trim()) return;
+    try { setChecked(readTranslations(t, list)); } catch (e: any) { setError(e.message); }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(request); } catch (_) {
+      const a = document.createElement('textarea');
+      a.value = request; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove();
+    }
+    setCopied(true);
+  };
+  return (
+    <div className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center p-6">
+      <div className="w-full max-w-2xl max-h-full overflow-y-auto rounded-2xl bg-[#0f0f13] border border-white/10 p-6 space-y-4 text-sm">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold flex items-center gap-2"><Languages size={16} /> Traduire {list.length > 1 ? `${list.length} cartes` : list[0]?.name}</h3>
+          <button onClick={onClose} title="Fermer" className="text-white/40 hover:text-white"><X size={18} /></button>
+        </div>
+        <div className="space-y-2">
+          <p className="text-white/60 text-xs">1. Copie la demande et colle-la dans une conversation avec Claude.</p>
+          <button onClick={copy} className="px-4 py-2 bg-primary-600 hover:bg-primary-500 rounded-xl text-xs font-bold flex items-center gap-2">
+            {copied ? <CheckCircle size={14} /> : <Copy size={14} />} {copied ? 'Demande copiée' : 'Copier la demande'}
+          </button>
+        </div>
+        <div className="space-y-2">
+          <p className="text-white/60 text-xs">2. Colle ici toute sa réponse.</p>
+          <textarea value={answer} onChange={e => read(e.target.value)} aria-label="Réponse de Claude"
+            className="w-full h-40 bg-black/40 border border-white/5 rounded-xl p-3 text-[11px] font-mono focus:outline-none focus:border-primary-500/50" />
+          {error && <p className="text-xs text-rose-300">{error}</p>}
+        </div>
+        {checked && (
+          <div className="space-y-2 text-xs">
+            {checked.warnings.map(w => <p key={w} className="text-amber-300 flex gap-1.5"><AlertTriangle size={13} className="shrink-0" />{w}</p>)}
+            {Object.values(checked.found).flatMap(t => t.faces).map((f, i) => (
+              <div key={i} className="p-3 rounded-xl bg-black/30 border border-white/5">
+                <p className="font-bold">{f.name}</p><p className="text-white/50">{f.type}</p><p className="whitespace-pre-line text-white/70">{f.text}</p>
+              </div>
+            ))}
+            <button onClick={() => onUse(checked.found).catch(e => setError(e.message))} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-xs font-bold">
+              Utiliser {Object.keys(checked.found).length > 1 ? 'ces traductions' : 'cette traduction'}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
