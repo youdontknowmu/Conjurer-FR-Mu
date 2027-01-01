@@ -68,9 +68,11 @@ export default function App() {
   const [library, setLibrary] = useState<{ candidates: { label: string; path: string; exists: boolean }[]; chosen: string }>({ candidates: [], chosen: '' });
   const [collector, setCollector] = useState(true);
   const [freeMode, setFreeMode] = useState(false);
+  const [sharpSides, setSharpSides] = useState(() => localStorage.getItem('cfr.sharpSides') !== '0');
   const [hdArt, setHdArt] = useState(() => localStorage.getItem('cfr.hdArt') !== '0');
   const [upscayl, setUpscayl] = useState<{ available: boolean } | null>(null);
   useEffect(() => { fetch('/api/upscayl').then(r => r.json()).then(setUpscayl).catch(() => setUpscayl({ available: false })); }, []);
+  useEffect(() => { localStorage.setItem('cfr.sharpSides', sharpSides ? '1' : '0'); if (cj.current) cj.current.sharpSides = sharpSides; }, [sharpSides, upscayl]);
   useEffect(() => { localStorage.setItem('cfr.hdArt', hdArt ? '1' : '0'); if (cj.current) cj.current.hdArt = hdArt && !!upscayl?.available; }, [hdArt, upscayl]);
   useEffect(() => { if (cj.current) cj.current.freeMode = freeMode; }, [freeMode]);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -686,6 +688,10 @@ export default function App() {
                     title={upscayl?.available ? 'L’illustration de Scryfall est agrandie ×4 par IA (UltraMix Balanced, moteur Upscayl) avant d’être posée dans la carte. Prend effet à la prochaine reconstruction (Refaire).' : 'Moteur Upscayl introuvable (installe SCMUI-MU mu.7 ou Upscayl)'}>
                     <span className="text-white/60">Illustration IA ×4</span>
                     <input type="checkbox" disabled={!upscayl?.available} checked={hdArt && !!upscayl?.available} onChange={e => setHdArt(e.target.checked)} />
+                  </label>
+                  <label className="flex items-center justify-between cursor-pointer" title="Cartes borderless : l’illustration reste nette à gauche et à droite des cases, et au-dessus du titre. À décocher si le cadre anglais dépasse autour du nôtre. Prend effet à la prochaine reconstruction (Refaire).">
+                    <span className="text-white/60">Borderless net autour des cases</span>
+                    <input type="checkbox" checked={sharpSides} onChange={e => setSharpSides(e.target.checked)} />
                   </label>
                   <label className="flex items-center justify-between cursor-pointer" title="Pour les tests : quand une case est pleine, + l’agrandit vers le bas (le texte peut alors déborder sur le cadre)">
                     <span className="text-white/60">Mode libre (cases extensibles)</span>

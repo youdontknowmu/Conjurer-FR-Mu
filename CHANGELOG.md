@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- Borderless : l'illustration reste nette autour des cases (à gauche et à droite du texte, autour du titre) ; seul le dessous
+  des cases est flouté. Option *Borderless net autour des cases* (activée par défaut), à décocher si le cadre anglais dépasse.
+  Les cadres d'une autre forme (showcase, textless, poster…) gardent l'ancien flou sur toute la largeur.
+
 ## 1.1.0
 
 - **Liste et retouches conservées** : la liste, les tailles, positions, cadrages et textes corrigés sont gardés d'une carte
