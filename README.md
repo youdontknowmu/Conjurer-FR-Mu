@@ -90,7 +90,8 @@ installés ; en développement, `npm run fetch-upscayl` le télécharge dans `./
 
 - **Illustration** : l'*art crop* de Scryfall ne garde que la fenêtre d'illustration classique (paysage) ; sur un
   borderless (portrait) elle devait être très agrandie. L'outil prend l'image de la **carte anglaise entière**, floute
-  ses zones de texte (elles passent sous nos cases) et la cale exactement sur la carte.
+  ce qui passe sous nos cases et la cale exactement sur la carte. Autour des cases, l'illustration reste nette
+  (option *Borderless net autour des cases*, à décocher si le cadre anglais dépasse autour du nôtre).
 - **Doubles faces borderless** (Pathways de Secret Lair…) : cadre borderless avec l'illustration de chaque face
   entière, plus le titre à flèche et la barre du bas des modales (ou l'icône de transformation).
 - **Cartes bicolores** : la case de texte est teintée des deux couleurs, la seconde en fondu (Card Conjurer n'y met

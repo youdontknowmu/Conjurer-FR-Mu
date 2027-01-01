@@ -50,6 +50,12 @@ const specialOf = (c: ScryCard) =>
   (c.frame_effects || []).find((e: string) => ['showcase', 'inverted', 'shatteredglass', 'textless'].includes(e))
   || (c.promo_types || []).find((p: string) => ['boosterfun', 'poster'].includes(p));
 
+/** Borderless prints whose boxes are not where ours are. 'inverted' and 'boosterfun' say nothing about the shape:
+ *  nearly all recent borderless prints have them. */
+const otherShape = (c: ScryCard) =>
+  (c.frame_effects || []).some((e: string) => ['showcase', 'shatteredglass', 'textless', 'etched'].includes(e))
+  || (c.promo_types || []).includes('poster') || c.frame !== '2015';
+
 /** Card types with their own Card Conjurer frame (and text layout). */
 export type Special = 'planeswalker' | 'saga' | 'battle' | 'split' | 'fuse' | null;
 export function specialKind(c: ScryCard, face = 0): Special {
@@ -480,6 +486,8 @@ export class Conjurer {
 
   /** Art enlarged ×4 by AI (Upscayl, UltraMix Balanced) before going into the card. */
   hdArt = true;
+  /** Borderless: art kept sharp around the boxes. */
+  sharpSides = true;
   private lastArt: { ai: boolean; why?: string } | null = null;
   private async artSource(url: string): Promise<string> {
     this.lastArt = { ai: false };
@@ -502,9 +510,10 @@ export class Conjurer {
 
   /** Borderless prints: Scryfall's art crop only keeps the classic art window (landscape), so the
    *  portrait art had to be zoomed a lot. The whole card image is used instead, its text areas blurred
-   *  (they end up under our own translucent boxes). */
+   *  (they end up under our own translucent boxes): only under our frame when both frames have the same
+   *  shape (underFrame), so the art stays sharp around the boxes, else over the whole width. */
   fullCardArt = false;
-  private async borderlessArt(url: string, blur = true, rotate = false): Promise<boolean> {
+  private async borderlessArt(url: string, blur = true, rotate = false, underFrame = false): Promise<boolean> {
     const w = this.w, t = w.card.text;
     const im = new Image();
     const src = await this.artSource(url);
@@ -537,8 +546,10 @@ export class Conjurer {
     g.clip();
     g.drawImage(img, 0, 0, W, H);
     g.restore();
+    const mask = blur && underFrame ? this.frameMask(W, H) : null;
+    if (mask) this.fillCorners(g, W, H, r);
     const zones: [number, number][] = [];
-    if (blur) {
+    if (blur && !mask) {
     const add = (o: any, pad = 0.012) => { if (o) zones.push([Math.max(0, o.y - pad), Math.min(1, o.y + o.height + pad)]); };
     // title: from the very top (the corners are filled from a shifted copy that can bring the title up there)
     if (t.title) zones.push([0, Math.min(1, t.title.y + t.title.height + 0.015)]);
@@ -565,6 +576,23 @@ export class Conjurer {
       g.drawImage(blurred, P, P, W, H, 0, 0, W, H);
       g.restore();
     }
+    if (mask) {
+      const layer = (paint: (x: CanvasRenderingContext2D) => void) => {
+        const l = document.createElement('canvas');
+        l.width = W; l.height = H;
+        paint(l.getContext('2d')!);
+        return l;
+      };
+      const inMask = (x: CanvasRenderingContext2D) => { x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0); };
+      // the art around the boxes, carried on into them: blurred without the boxes themselves (their
+      // pixels are cut out first), so no halo of the English frame's colours shows around ours
+      const around = layer(x => { x.drawImage(c, 0, 0); x.globalCompositeOperation = 'destination-out'; x.drawImage(mask, 0, 0); });
+      const carried = layer(x => { x.filter = `blur(${B}px)`; x.drawImage(around, 0, 0); });
+      const under = layer(x => { x.drawImage(blurred, P, P, W, H, 0, 0, W, H); inMask(x); });
+      const rim = layer(x => { for (let i = 0; i < 6; i++) x.drawImage(carried, 0, 0); inMask(x); });
+      g.drawImage(under, 0, 0);
+      g.drawImage(rim, 0, 0);
+    }
     const dataUrl = c.toDataURL('image/jpeg', 0.95);
     await new Promise<void>((resolve) => {
       const a = w.art as HTMLImageElement;
@@ -574,6 +602,46 @@ export class Conjurer {
       a.src = dataUrl;
     });
     return this.fullCardArt;
+  }
+  /** Where our frame covers the card (its opaque and translucent parts), a little wider, with soft edges. */
+  private frameMask(W: number, H: number): HTMLCanvasElement | null {
+    const frame = this.w.frameCanvas as HTMLCanvasElement | undefined;
+    if (!frame?.width) return null;
+    const mw = 745, mh = Math.round(mw * H / W);
+    const make = (a: number, b: number) => { const k = document.createElement('canvas'); k.width = a; k.height = b; return k; };
+    const shape = make(mw, mh), sg = shape.getContext('2d')!;
+    sg.drawImage(frame, 0, 0, mw, mh);
+    const px = sg.getImageData(0, 0, mw, mh);
+    let covered = 0;
+    for (let i = 3; i < px.data.length; i += 4) { const on = px.data[i] > 40; px.data[i] = on ? 255 : 0; if (on) covered++; }
+    if (covered < mw * mh * 0.1) return null; // frame not drawn: the caller blurs whole bands
+    sg.putImageData(px, 0, 0);
+    // widened by about 0.3 mm (the two frames never match to the pixel), then fading over 0.25 mm
+    const soft = make(mw, mh), fg = soft.getContext('2d')!;
+    fg.filter = 'blur(3px)';
+    fg.drawImage(shape, 0, 0);
+    const sp = fg.getImageData(0, 0, mw, mh);
+    for (let i = 3; i < sp.data.length; i += 4) sp.data[i] = Math.max(0, Math.min(255, (sp.data[i] / 255 - 0.015) / 0.105 * 255));
+    fg.putImageData(sp, 0, 0);
+    const out = make(W, H), og = out.getContext('2d')!;
+    og.imageSmoothingQuality = 'high';
+    og.drawImage(soft, 0, 0, W, H);
+    return out;
+  }
+  /** Square corners: each pixel outside the rounded corner takes the nearest pixel of the picture. */
+  private fillCorners(g: CanvasRenderingContext2D, W: number, H: number, radius: number) {
+    const r = Math.ceil(radius), keep = r - 3;
+    for (const [x0, y0, cx, cy] of [[0, 0, r, r], [W - r, 0, -1, r], [0, H - r, r, -1], [W - r, H - r, -1, -1]]) {
+      const d = g.getImageData(x0, y0, r, r), src = new Uint8ClampedArray(d.data);
+      for (let y = 0; y < r; y++) for (let x = 0; x < r; x++) {
+        const dx = x - cx, dy = y - cy, n = Math.hypot(dx, dy);
+        if (n <= keep) continue;
+        const sx = Math.max(0, Math.min(r - 1, Math.round(cx + dx * keep / n))), sy = Math.max(0, Math.min(r - 1, Math.round(cy + dy * keep / n)));
+        const i = (y * r + x) * 4, j = (sy * r + sx) * 4;
+        d.data[i] = src[j]; d.data[i + 1] = src[j + 1]; d.data[i + 2] = src[j + 2]; d.data[i + 3] = 255;
+      }
+      g.putImageData(d, x0, y0);
+    }
   }
   /** The whole card image covers the card exactly. */
   private placeFullCardArt() {
@@ -987,9 +1055,12 @@ export class Conjurer {
       // tokens of the current frame: the art goes behind the whole card (older ones: normal art window)
       || (layout === 'token' && en.layout !== 'emblem' && (en.frame === '2015' || en.border_color === 'borderless'));
     const full = wholeCard ? pngOf(en, face) : undefined;
-    if (full && await this.borderlessArt(full, layout !== 'split', kindArt === 'battle')) {
+    // borderless: blurred only under our boxes, unless the print has a frame of another shape (its own boxes
+    // would show around ours)
+    const underFrame = this.sharpSides && frame.pack === 'Borderless' && !otherShape(en);
+    if (full && await this.borderlessArt(full, layout !== 'split', kindArt === 'battle', underFrame)) {
       notes.push(layout === 'split' ? 'Illustrations prises sur la carte anglaise entière'
-        : 'Illustration prise sur la carte anglaise entière (zones de texte floutées sous les cases)');
+        : `Illustration prise sur la carte anglaise entière ${underFrame ? '(floutée seulement sous les cases)' : '(zones de texte floutées sous les cases)'}`);
     } else if (art) {
       const src = await this.artSource(art);
       await new Promise<void>((resolve) => {
